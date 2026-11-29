@@ -45,7 +45,7 @@ Three goals, without a database:
 | Async runtime | `tokio` | 1.54.1 (`full`) | Asynchronous execution, TCP listening |
 | HTTP client | `reqwest` | 0.13.5 (`json`) | External API call |
 | Hashing | `argon2` | 0.6.0 | Password hashing and verification |
-| Serialization | `serde` / `serde_json` | 1.0.229 / 1.0.154 | JSON ↔ Rust type conversion |
+| JSON | `serde_json` | 1.0.154 | Building and reading JSON values |
 
 ---
 
@@ -57,7 +57,7 @@ Three goals, without a database:
 |---|---|---|---|
 | `GET` | `/health` | Returns the server status | `200` `{"status": "ok"}` |
 | `GET` | `/pull` | Calls `https://jsonplaceholder.typicode.com/todos/1` and returns the result | `200` `{"result": {...}}` |
-| `POST` | `/login` | Hashes the reference password, then checks the one in the body | `200` `{"message": "logged in"}` or `401` `{"error": "identifiants invalides"}` |
+| `POST` | `/login` | Hashes the reference password, then checks the one in the body | `200` `{"message": "logged in"}` or `401` `{"error": "invalid credentials"}` |
 
 ### How to reproduce
 
@@ -114,7 +114,7 @@ All the difficulties are related to discovering the language. Each one was solve
 |---|---|---|
 | Development speed | 5/5 | All three goals were reached in 1 h 30 min out of a 2 h time-box, with no prior knowledge of the language. |
 | Learning curve | 4/5 | Seven difficulties in 1 h 30 min, all related to new concepts (`Result`, traits, strict types, `async`). Compiler messages are detailed and guide you to the fix, but getting started takes a real investment. |
-| Documentation and ecosystem | 4/5 | There is a mature crate for every need (Axum, reqwest, Argon2, serde), with examples on docs.rs. Watch out: the API changes between versions (Argon2 0.6 differs from existing tutorials). |
+| Documentation and ecosystem | 4/5 | There is a mature crate for every need (Axum, reqwest, Argon2, serde_json), with examples on docs.rs. Watch out: the API changes between versions (Argon2 0.6 differs from existing tutorials). |
 | Security | 4/5 | Strict typing, automatic validation of incoming JSON, Argon2 readily available, memory safety guaranteed by the language. Application security still depends on the developer. |
 | Robustness and error handling | 4/5 | The language forces you to handle every possible error. In the spike, errors are handled with `.unwrap()`, which would crash a request if the external API did not respond. |
 | Compile time | 2/5 | Not measured precisely. Compilation is noticeably longer than with JavaScript, which has none, especially the first one with all the dependencies. |
