@@ -45,28 +45,3 @@ meaning = index.documents.search(
 
 for m in meaning.matches:
     print(m.id, f"{m.score:.3f}", m.chunk_text)
-
-#
-#api_key = os.environ.get("PINECONE_API_KEY")
-#if not api_key:
-#    raise ValueError("PINECONE_API_KEY environment variable not set")
-#
-#pc = Pinecone(api_key=api_key, source_tag="claude_code_plugin:index_quickstart")
-#
-#index = pc.Index("spike-pinecone")
-#
-#vectors = [
-#        {
-#            "id": 0,
-#            "username": "juliettesisto",
-#            "password": "bestpassword",
-#            "email": "thisismyemail@gmail.com"
-#            },
-#        {
-#            "id": 1,
-#            "username": "juliettesisto",
-#            "password": "bestpassword",
-#            "email": "thisismyemail@gmail.com"
-#
-#            }
-#        ]
