@@ -1,2 +1,0 @@
-fn(Json<LoginRequest>) -> impl Future<Output = Json<serde_json::Value>> {login}
-fn(Json<LoginRequest>) -> impl Future<Output = Json<serde_json::Value>> {login}: Handler<_, _>

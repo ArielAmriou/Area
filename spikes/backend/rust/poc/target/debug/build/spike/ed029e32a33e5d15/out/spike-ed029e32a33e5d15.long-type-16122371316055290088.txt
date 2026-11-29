@@ -1,2 +1,0 @@
-fn(axum::Json<LoginRequest>) -> impl Future<Output = axum::Json<serde_json::Value>> {login}
-fn(axum::Json<LoginRequest>) -> impl Future<Output = axum::Json<serde_json::Value>> {login}: Handler<_, _>
