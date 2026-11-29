@@ -1,0 +1,14 @@
+/home/antoine/TEK3/AREA/spikes/backend/rustSpike/spike/target/debug/build/serde/1656d03b6c3598fd/out/serde-1656d03b6c3598fd.d: /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/antoine/TEK3/AREA/spikes/backend/rustSpike/spike/target/debug/build/serde/450c52c7ee7b70ee/out/private.rs
+
+/home/antoine/TEK3/AREA/spikes/backend/rustSpike/spike/target/debug/build/serde/1656d03b6c3598fd/out/libserde-1656d03b6c3598fd.rlib: /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/antoine/TEK3/AREA/spikes/backend/rustSpike/spike/target/debug/build/serde/450c52c7ee7b70ee/out/private.rs
+
+/home/antoine/TEK3/AREA/spikes/backend/rustSpike/spike/target/debug/build/serde/1656d03b6c3598fd/out/libserde-1656d03b6c3598fd.rmeta: /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs /home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs /home/antoine/TEK3/AREA/spikes/backend/rustSpike/spike/target/debug/build/serde/450c52c7ee7b70ee/out/private.rs
+
+/home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/lib.rs:
+/home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/integer128.rs:
+/home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/mod.rs:
+/home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/de.rs:
+/home/antoine/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/serde-1.0.229/src/private/ser.rs:
+/home/antoine/TEK3/AREA/spikes/backend/rustSpike/spike/target/debug/build/serde/450c52c7ee7b70ee/out/private.rs:
+
+# env-dep:OUT_DIR=/home/antoine/TEK3/AREA/spikes/backend/rustSpike/spike/target/debug/build/serde/450c52c7ee7b70ee/out

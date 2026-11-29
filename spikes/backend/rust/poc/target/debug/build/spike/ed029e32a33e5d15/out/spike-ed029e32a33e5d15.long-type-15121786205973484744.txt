@@ -1,0 +1,1 @@
+impl Future<Output = axum::Json<serde_json::Value>>: Handler<_, _>
