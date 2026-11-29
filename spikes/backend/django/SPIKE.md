@@ -1,169 +1,169 @@
-# [Spike] Backend Django - viabilité pour AREA
+# [Spike] Django Backend - viability for AREA
 
 | | |
 |---|---|
-| **Auteur** | Leroy Antoine |
-| **Date** | 29 novembre 2026 |
-| **Code** | `spikes/backend/djangoSpike` |
-| **Time-box** | 2 h : **réalisé en 1 h 15 environ** |
-| **Statut** | Terminé |
-| **Recommandation** | Go conditionnel (décision finale dans le document de comparaison back-end) |
+| **Author** | Leroy Antoine |
+| **Date** | November 29, 2026 |
+| **Code** | `spikes/backend/django/poc` |
+| **Time-box** | 2 h: **completed in about 1 h 15 min** |
+| **Status** | Done |
+| **Recommendation** | Conditional go (final decision in the back-end comparison document) |
 
 ---
 
-## 1. Cadrage
+## 1. Framing
 
 ### Question
-Django permet-il de développer rapidement et proprement le serveur d'application d'AREA ?
+Can Django be used to build the AREA application server quickly and cleanly?
 
-### Contexte
-Ce spike alimente le document de choix technologique back-end (Milestone 1 - Plan). Il est comparé au spike Rust (Axum), réalisé avec **le même périmètre, les mêmes critères et le même time-box**.
+### Context
+This spike feeds the back-end technology choice document (Milestone 1 - Plan). It is compared with the Rust (Axum) spike, carried out with **the same scope, the same criteria and the same time-box**.
 
-Point de départ : aucune expérience préalable de Django. Expérience back-end limitée à JavaScript (Express), puis au spike Rust réalisé juste avant.
+Starting point: no prior experience with Django. Back-end experience limited to JavaScript (Express), then to the Rust spike done just before.
 
-### Périmètre
-Trois objectifs, sans base de données :
-1. une route de santé ;
-2. un appel à une API externe ;
-3. une route de login avec hachage du mot de passe.
+### Scope
+Three goals, without a database:
+1. a health route;
+2. a call to an external API;
+3. a login route with password hashing.
 
-Le projet utilise Django seul, sans surcouche dédiée aux API (Django REST Framework ou Django Ninja), pour rester au plus près du périmètre du spike Rust.
+The project uses Django alone, without a dedicated API layer (Django REST Framework or Django Ninja), to stay as close as possible to the scope of the Rust spike.
 
-### Critères d'acceptation
-- [x] `GET /health` renvoie `200` et `{"status": "ok"}`
-- [x] `GET /fetch` appelle une API externe et renvoie son résultat dans un JSON
-- [x] `POST /login` vérifie un mot de passe haché : `200` si correct, `401` sinon
+### Acceptance criteria
+- [x] `GET /health` returns `200` and `{"status": "ok"}`
+- [x] `GET /fetch` calls an external API and returns its result as JSON
+- [x] `POST /login` checks a hashed password: `200` if correct, `401` otherwise
 
-> **Écarts avec le spike Rust :**
-> - L'API externe appelée est `https://api.github.com/events`, et non JSONPlaceholder. L'objectif (appeler une API et renvoyer son résultat) reste le même.
-> - Le hachage utilise **PBKDF2**, l'algorithme par défaut de Django, et non Argon2 comme dans le spike Rust. Argon2 est disponible dans Django (paquet `argon2-cffi` et réglage `PASSWORD_HASHERS`), mais n'a pas été configuré.
+> **Differences from the Rust spike:**
+> - The external API called is `https://api.github.com/events`, not JSONPlaceholder. The goal (calling an API and returning its result) remains the same.
+> - Hashing uses **PBKDF2**, Django's default algorithm, not Argon2 as in the Rust spike. Argon2 is available in Django (`argon2-cffi` package and `PASSWORD_HASHERS` setting) but was not configured.
 
 ---
 
-## 2. Stack testée
+## 2. Tested stack
 
-| Composant | Paquet | Version | Rôle |
+| Component | Package | Version | Role |
 |---|---|---|---|
-| Langage | Python | 3.12 | - |
-| Framework web | `django` | 6.1.3 | Routage, vues, réponses JSON, hachage des mots de passe |
-| Client HTTP | `requests` | - | Appel à l'API externe |
-| Décodage JSON | `json` (bibliothèque standard) | - | Lecture du body de la requête |
+| Language | Python | 3.12 | - |
+| Web framework | `django` | 6.1.3 | Routing, views, JSON responses, password hashing |
+| HTTP client | `requests` | - | External API call |
+| JSON decoding | `json` (standard library) | - | Reading the request body |
 
 ---
 
-## 3. Résultat
+## 3. Result
 
-### Structure du projet
+### Project structure
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `manage.py` | Point d'entrée en ligne de commande (généré, non modifié) |
-| `config/settings.py` | Configuration du projet |
-| `config/urls.py` | Routes principales, qui incluent celles de l'app `api` |
-| `api/urls.py` | Routes de l'app |
-| `api/views.py` | Vues (handlers) des trois routes |
+| `manage.py` | Command-line entry point (generated, unmodified) |
+| `config/settings.py` | Project configuration |
+| `config/urls.py` | Main routes, which include those of the `api` app |
+| `api/urls.py` | App routes |
+| `api/views.py` | Views (handlers) for the three routes |
 
-### Routes implémentées
+### Implemented routes
 
-| Méthode | Route | Comportement | Réponse |
+| Method | Route | Behavior | Response |
 |---|---|---|---|
-| `GET` | `/health` | Renvoie l'état du serveur | `200` `{"status": "ok"}` |
-| `GET` | `/fetch` | Appelle `https://api.github.com/events` et renvoie le résultat | `200` `{"response": [...]}` |
-| `POST` | `/login` | Hache le mot de passe de référence, puis vérifie celui du body | `200` `{"status": "logged in"}` ou `401` `{"status": "wrong password"}` |
+| `GET` | `/health` | Returns the server status | `200` `{"status": "ok"}` |
+| `GET` | `/fetch` | Calls `https://api.github.com/events` and returns the result | `200` `{"response": [...]}` |
+| `POST` | `/login` | Hashes the reference password, then checks the one in the body | `200` `{"status": "logged in"}` or `401` `{"status": "wrong password"}` |
 
-### Reproduire
+### How to reproduce
 
-Depuis `spikes/backend/djangoSpike`, avec l'environnement virtuel activé :
+From `spikes/backend/django/poc`, with the virtual environment activated:
 
 ```bash
 pip install -r requirements.txt
 python manage.py runserver
 ```
 
-Le serveur écoute sur `http://localhost:8000`. L'avertissement sur les migrations non appliquées peut être ignoré : le spike n'utilise pas de base de données.
+The server listens on `http://localhost:8000`. The warning about unapplied migrations can be ignored: the spike does not use a database.
 
-| Test | Requête | Résultat attendu |
+| Test | Request | Expected result |
 |---|---|---|
-| Santé | `GET /health` | `200` |
-| API externe | `GET /fetch` | `200` avec la liste des événements GitHub |
-| Bon mot de passe | `POST /login`, `Content-Type: application/json`, body `"12345"` | `200` |
-| Mauvais mot de passe | `POST /login`, `Content-Type: application/json`, body `"mauvais"` | `401` |
+| Health | `GET /health` | `200` |
+| External API | `GET /fetch` | `200` with the list of GitHub events |
+| Correct password | `POST /login`, `Content-Type: application/json`, body `"12345"` | `200` |
+| Wrong password | `POST /login`, `Content-Type: application/json`, body `"wrong"` | `401` |
 
 ---
 
-## 4. Journal
+## 4. Log
 
-| Étape | Ce qui a été fait | Difficultés |
+| Step | What was done | Difficulties |
 |---|---|---|
-| Installation | Création d'un environnement virtuel, installation de Django avec `pip` | Aucune |
-| Création du projet | `django-admin startproject`, puis `startapp api` | Compréhension de la structure projet / app / `manage.py` (voir 5.1) |
-| Routes | Déclaration des routes dans `config/urls.py` et `api/urls.py` | Aucune |
-| Route health | Vue renvoyant un `JsonResponse` | Aucune |
-| Login | Hachage avec `make_password`, vérification avec `check_password` | Difficultés 5.2 à 5.7 |
-| API externe | Appel GET avec `requests`, renvoi du résultat | Aucune |
-| Tests manuels | Vérification des routes avec Postman | Aucune |
+| Setup | Created a virtual environment, installed Django with `pip` | None |
+| Project creation | `django-admin startproject`, then `startapp api` | Understanding the project / app / `manage.py` structure (see 5.1) |
+| Routes | Declared the routes in `config/urls.py` and `api/urls.py` | None |
+| Health route | View returning a `JsonResponse` | None |
+| Login | Hashing with `make_password`, checking with `check_password` | Difficulties 5.2 to 5.7 |
+| External API | GET call with `requests`, result returned | None |
+| Manual tests | Checked the routes with Postman | None |
 
 ---
 
-## 5. Difficultés rencontrées
+## 5. Difficulties encountered
 
-| # | Difficulté | Cause | Résolution | Ce qu'elle montre |
+| # | Difficulty | Cause | Solution | What it shows |
 |---|---|---|---|---|
-| 5.1 | Où écrire le code ? | Django génère une structure imposée (projet, apps, `manage.py`, `views.py`, `urls.py`) sans fichier principal à écrire soi-même | Vues dans `api/views.py`, routes dans les `urls.py` | Structure déroutante au départ, mais identique d'un projet Django à l'autre |
-| 5.2 | Documentation de l'authentification difficile à exploiter | La page sur l'authentification décrit le système complet (modèle `User`, sessions), qui nécessite une base de données | Utilisation de la page sur la gestion des mots de passe (`make_password`, `check_password`) | Documentation très complète mais dense, difficile à parcourir pour un débutant |
-| 5.3 | `403 Forbidden` : *CSRF verification failed* | La protection CSRF, active par défaut, bloque les POST qui ne viennent pas d'un formulaire HTML | Décorateur `@csrf_exempt` sur la vue de login | Sécurité activée par défaut, pensée pour un site web plutôt qu'une API |
-| 5.4 | Le login échoue toujours | L'objet `request` entier était passé à `make_password`, au lieu du mot de passe | Lecture du mot de passe dans le body de la requête | `request` contient toute la requête, il faut y extraire les données soi-même |
-| 5.5 | Le login échoue toujours | Le mot de passe reçu était haché avant d'être passé à `check_password`, qui attend le mot de passe en clair | Passage du mot de passe en clair à `check_password` | Même piège de compréhension du hachage salé qu'en Rust |
-| 5.6 | Le login échoue toujours | `str(request.body)` renvoie la représentation Python des octets (`b'"12345"'`), pas leur contenu | Décodage avec `json.loads(request.body)` | Aucune erreur signalée : le bug n'apparaît qu'à l'exécution |
-| 5.7 | Un mauvais mot de passe renvoie `200` | Le statut n'était pas précisé dans la réponse d'échec | Ajout de `status=401` | Le statut par défaut est 200 et rien ne signale l'oubli |
+| 5.1 | Where should the code go? | Django generates an imposed structure (project, apps, `manage.py`, `views.py`, `urls.py`) with no main file to write yourself | Views in `api/views.py`, routes in the `urls.py` files | A confusing structure at first, but the same from one Django project to another |
+| 5.2 | Authentication documentation hard to use | The authentication page describes the full system (`User` model, sessions), which requires a database | Used the password management page (`make_password`, `check_password`) | Very thorough but dense documentation, hard for a beginner to skim |
+| 5.3 | `403 Forbidden`: *CSRF verification failed* | CSRF protection, enabled by default, blocks POST requests that do not come from an HTML form | `@csrf_exempt` decorator on the login view | Security enabled by default, designed for a website rather than an API |
+| 5.4 | Login always fails | The whole `request` object was passed to `make_password` instead of the password | Read the password from the request body | `request` contains the whole request; you have to extract the data yourself |
+| 5.5 | Login always fails | The received password was hashed before being passed to `check_password`, which expects the plain-text password | Passed the plain-text password to `check_password` | Same salted hashing misunderstanding as in Rust |
+| 5.6 | Login always fails | `str(request.body)` returns the Python representation of the bytes (`b'"12345"'`), not their content | Decoded with `json.loads(request.body)` | No error is reported: the bug only shows at runtime |
+| 5.7 | A wrong password returns `200` | The status was not specified in the failure response | Added `status=401` | The default status is 200 and nothing flags the omission |
 
 ---
 
-## 6. Évaluation
+## 6. Evaluation
 
-| Critère | Note | Justification |
+| Criterion | Score | Justification |
 |---|---|---|
-| Rapidité de développement | 5/5 | Les trois objectifs ont été atteints en 1 h 15 environ sur un time-box de 2 h, sans connaissance préalable de Django. |
-| Courbe d'apprentissage | 3/5 | Sept difficultés, liées surtout à la structure imposée du framework et à la logique du login. La syntaxe Python est accessible, mais les erreurs de logique ne sont détectées qu'à l'exécution. |
-| Documentation et écosystème | 3/5 | Écosystème très riche : hachage, authentification et protection CSRF sont intégrés au framework. Documentation complète mais dense, difficile à exploiter rapidement pour un débutant. |
-| Sécurité | 4/5 | Hachage des mots de passe intégré, protection CSRF active par défaut, système d'authentification complet disponible. En revanche, le body de la requête n'est pas validé automatiquement. |
-| Robustesse et gestion des erreurs | 2/5 | Rien n'oblige à traiter les erreurs : un JSON invalide ou une API externe indisponible provoquent une erreur 500. Les annotations de type sont optionnelles et ne sont pas vérifiées à l'exécution. |
-| Temps de compilation | 5/5 | Aucune compilation. Le serveur se recharge automatiquement à chaque modification. |
-| Performance | Non évaluée | Non mesurée dans ce spike. |
+| Development speed | 5/5 | All three goals were reached in about 1 h 15 min out of a 2 h time-box, with no prior knowledge of Django. |
+| Learning curve | 3/5 | Seven difficulties, mostly related to the framework's imposed structure and the login logic. Python syntax is accessible, but logic errors are only detected at runtime. |
+| Documentation and ecosystem | 3/5 | Very rich ecosystem: hashing, authentication and CSRF protection are built into the framework. Documentation is thorough but dense, hard for a beginner to use quickly. |
+| Security | 4/5 | Built-in password hashing, CSRF protection enabled by default, full authentication system available. However, the request body is not validated automatically. |
+| Robustness and error handling | 2/5 | Nothing forces you to handle errors: invalid JSON or an unavailable external API cause a 500 error. Type annotations are optional and not checked at runtime. |
+| Compile time | 5/5 | No compilation. The server reloads automatically on every change. |
+| Performance | Not evaluated | Not measured in this spike. |
 
 ---
 
-## 7. Risques et limites
+## 7. Risks and limitations
 
-- **Gestion des erreurs absente du spike :** un body qui n'est pas du JSON valide, ou une API externe indisponible, provoquent une erreur 500.
-- **Pas de timeout sur l'appel externe :** `requests` n'en applique aucun par défaut. Si l'API ne répond pas, la requête attend indéfiniment.
-- **Protection CSRF désactivée** sur la vue de login. Acceptable pour une API utilisant des tokens, mais à traiter explicitement dans le projet.
-- **Validation du body manuelle :** le type du body n'est pas vérifié. Un objet JSON à la place d'une chaîne n'est pas rejeté proprement.
-- **Login simplifié :** le hash du mot de passe de référence est recalculé à chaque requête, comme dans le spike Rust.
-- **Configuration de développement :** la `SECRET_KEY` est écrite en clair dans `settings.py` et `DEBUG` est activé. Les deux devront être gérés par variables d'environnement dans le projet.
-
----
-
-## 8. Ce qui reste inconnu
-
-- Le choix d'une surcouche pour l'API : Django REST Framework ou Django Ninja.
-- L'utilisation du système d'authentification intégré (modèle `User`, `authenticate()`) avec des tokens plutôt que des sessions, nécessaires pour le client mobile.
-- La capacité à exécuter des tâches en arrière-plan pour les hooks (Celery, tâches asynchrones).
-- Les performances réelles et la consommation mémoire.
-- Le temps de build dans Docker.
+- **No error handling in the spike:** a body that is not valid JSON, or an unavailable external API, causes a 500 error.
+- **No timeout on the external call:** `requests` applies none by default. If the API does not respond, the request waits indefinitely.
+- **CSRF protection disabled** on the login view. Acceptable for a token-based API, but must be addressed explicitly in the project.
+- **Manual body validation:** the body type is not checked. A JSON object instead of a string is not rejected cleanly.
+- **Simplified login:** the reference password hash is recomputed on every request, as in the Rust spike.
+- **Development configuration:** the `SECRET_KEY` is written in plain text in `settings.py` and `DEBUG` is enabled. Both will have to be managed with environment variables in the project.
 
 ---
 
-## 9. Recommandation
+## 8. What remains unknown
 
-**Go conditionnel.** Django est viable pour le backend d'AREA : les trois objectifs ont été atteints plus rapidement qu'avec Rust, sans compilation, et le framework intègre de nombreuses briques utiles au projet (hachage, authentification, protection CSRF). En contrepartie, il impose une structure à apprendre et laisse au développeur la responsabilité de la gestion des erreurs et de la validation des entrées.
-
-La décision finale sera prise dans le document de comparaison back-end, à partir de ce spike et du spike Rust.
+- Which API layer to choose: Django REST Framework or Django Ninja.
+- Using the built-in authentication system (`User` model, `authenticate()`) with tokens rather than sessions, which the mobile client requires.
+- The ability to run background tasks for the hooks (Celery, asynchronous tasks).
+- Actual performance and memory usage.
+- Build time in Docker.
 
 ---
 
-## 10. Prochaines étapes
+## 9. Recommendation
 
-1. Rédiger le document de comparaison back-end à partir des deux spikes.
-2. Mesurer la performance des deux solutions, pour noter ce critère sur des données.
-3. Si Django est retenu, évaluer Django REST Framework et Django Ninja.
+**Conditional go.** Django is viable for the AREA backend: all three goals were reached faster than with Rust, without compilation, and the framework includes many building blocks useful to the project (hashing, authentication, CSRF protection). On the other hand, it imposes a structure to learn and leaves error handling and input validation up to the developer.
+
+The final decision will be made in the back-end comparison document, based on this spike and the Rust spike.
+
+---
+
+## 10. Next steps
+
+1. Write the back-end comparison document based on both spikes.
+2. Measure the performance of both solutions, so this criterion can be scored on data.
+3. If Django is chosen, evaluate Django REST Framework and Django Ninja.
