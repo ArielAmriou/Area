@@ -1,10 +1,22 @@
 use axum::{routing::get, routing::post, Json, Router};
+use axum::http::StatusCode;
 use serde_json::{json, Value};
+use argon2::{
+    password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash},
+    Argon2
+};
 
-
-async fn login() -> Json<Value>
+async fn login(Json(body): Json<String>) -> (StatusCode, Json<Value>)
 {
-    Json(json!({"ouais la team": "ouais"}))
+    let user = json!({"password" : "12345"});
+    let argon2 = Argon2::default();
+    let hash = argon2.hash_password(user["password"].as_str().unwrap().as_bytes()).unwrap().to_string(); // EN gros c ça qu'on garde en mémoire, ya la fct de hash dedans
+    let parsed_hash = PasswordHash::new(&hash).unwrap();
+
+    match Argon2::default().verify_password(body.as_bytes(), &parsed_hash) {
+        Ok(()) => (StatusCode::OK, Json(json!({ "message": "logged in" }))),
+        Err(_) => (StatusCode::UNAUTHORIZED, Json(json!({ "error": "identifiants invalides" }))),
+    }
 }
 async fn health() -> Json<Value>
 {
