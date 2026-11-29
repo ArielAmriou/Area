@@ -1,2 +1,0 @@
-pincecone
-SchemaBuilder
