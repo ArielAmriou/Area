@@ -1,8 +1,8 @@
 # <Technology> — <Layer>
 
 > Recap sheet for **one** technology evaluated during the front-end spike.
-> Copy this file to `spikes/frontend/<layer>-<technology>/spike.md` (e.g. `framework-react/spike.md`), one directory per candidate.
-> The POC code goes in the same directory.
+> Copy this file to `spikes/frontend/<layer>-<technology>/SPIKE.md` (e.g. `framework-react/SPIKE.md`), one directory per candidate.
+> The POC code goes in a `poc/` directory next to it.
 > The comparison and final choice are made in [DECISION.md](DECISION.md).
 
 ---
@@ -139,6 +139,6 @@
 > Only if evaluated through a POC.
 
 - **What was done:**
-- **Code:** `spikes/frontend/<layer>-<technology>/` (next to this file)
+- **Code:** `poc/` (next to this file)
 - **Measurements:** (bundle size, build time, Docker image size, axe / Lighthouse score…)
 - **Dead ends encountered:**

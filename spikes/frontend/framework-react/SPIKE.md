@@ -108,7 +108,7 @@ Considering React is one of the most used javascript framework, and knowing that
 | i18n                            | 5/5   | Mature libraries, not tested |
 | Fit for the builder             | 4/5   | React Flow works, conditions not tried |
 | OpenAPI contract                | 5/5   | Typed client generators exist |
-| Team familiarity                | 3/5   | Known by name, never used |
+| Team familiarity                | 3/5   | Never used but pretty well known |
 | Docker build                    | 5/5   | Static build, served by nginx |
 | Maturity / community / docs     | 5/5   | Most used, huge ecosystem |
 
