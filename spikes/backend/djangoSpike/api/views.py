@@ -3,10 +3,13 @@ from django.http import JsonResponse, HttpRequest
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.csrf import csrf_exempt
 import json
+import requests
 
 @require_GET
 def fetch(request):
-    return JsonResponse({"status": "not dev yet"})
+    res = requests.get('https://api.github.com/events').json()
+
+    return JsonResponse({"response": res})
 
 @csrf_exempt
 @require_POST
