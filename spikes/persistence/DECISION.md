@@ -1,8 +1,7 @@
-# [Spike][Back] Persistence stack selection — Decision
+# [Spike][Persistence] Persistence selection — Decision
 
 > This spike settles **the persistence stack** (database engine + access layer and the tooling around them) and ends with **a decision**, not production code. The POC is limited to **2 hours** per candidate.
 > Each evaluated technology has its own sheet, made from [TEMPLATE.md](TEMPLATE.md), in `spikes/persistence/<technology>/SPIKE.md`.
-> The POC tests the **database engine alone**, through its command-line client or a small script, with no back-end. Access layers (ORM / driver) and migration tools are compared from documentation, in the language selected in `spikes/backend/DECISION.md`.
 > This document feeds the Milestone 1 deliverable: the persistence *technology selection document* (several technologies evaluated against relevant criteria **including security**, documented comparison, concise and justified final choice, practical evidence such as exploratory code).
 
 ---
