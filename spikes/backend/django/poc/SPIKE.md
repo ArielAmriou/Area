@@ -36,7 +36,7 @@ The project uses Django alone, without a dedicated API layer (Django REST Framew
 
 > **Differences from the Rust spike:**
 > - The external API called is `https://api.github.com/events`, not JSONPlaceholder. The goal (calling an API and returning its result) remains the same.
-> - Hashing uses **PBKDF2**, Django's default algorithm, not Argon2 as in the Rust spike. Argon2 is available in Django (`argon2-cffi` package and `PASSWORD_HASHERS` setting) but was not configured.
+> - Hashing uses **Argon2**, as in the Rust spike. It is not Django's default algorithm (PBKDF2): it requires the `argon2-cffi` package and the `PASSWORD_HASHERS` setting.
 
 ---
 
@@ -46,7 +46,8 @@ The project uses Django alone, without a dedicated API layer (Django REST Framew
 |---|---|---|---|
 | Language | Python | 3.12 | - |
 | Web framework | `django` | 6.1.3 | Routing, views, JSON responses, password hashing |
-| HTTP client | `requests` | - | External API call |
+| Password hashing | `argon2-cffi` | 25.1.0 | Argon2 algorithm used by Django's hashers |
+| HTTP client | `requests` | 2.34.2 | External API call |
 | JSON decoding | `json` (standard library) | - | Reading the request body |
 
 ---
