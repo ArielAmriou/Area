@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/draggable_button.dart';
+
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -7,18 +9,20 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Home')),
-      body: Center(
+      body: SizedBox.expand(
         child: Row(
-          mainAxisSize: .min,
+          mainAxisAlignment: .center,
           spacing: 8,
           children: [
-            OutlinedButton(
+            DraggableButton(
               onPressed: () => Navigator.pushNamed(context, '/test'),
-              child: const Text('Test'),
+              dragId: 'test',
+              label: 'Test',
             ),
-            OutlinedButton(
+            DraggableButton(
               onPressed: () => Navigator.pushNamed(context, '/1'),
-              child: const Text('Pages'),
+              dragId: 'pages',
+              label: 'Pages',
             ),
           ],
         ),

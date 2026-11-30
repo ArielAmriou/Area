@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/draggable_button.dart';
+
 class NumberPage extends StatelessWidget {
   const NumberPage({super.key, required this.nb});
 
@@ -9,21 +11,23 @@ class NumberPage extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text('Page $nb')),
-      body: Center(
+      body: SizedBox.expand(
         child: Row(
-          mainAxisSize: .min,
+          mainAxisAlignment: .center,
           spacing: 8,
           children: [
-            OutlinedButton(
+            DraggableButton(
               onPressed: nb > 1
                   ? () => Navigator.pushReplacementNamed(context, '/${nb - 1}')
                   : null,
-              child: const Text('Prev'),
+              dragId: 'prev',
+              label: 'Prev',
             ),
-            OutlinedButton(
+            DraggableButton(
               onPressed: () =>
                   Navigator.pushReplacementNamed(context, '/${nb + 1}'),
-              child: const Text('Next'),
+              dragId: 'next',
+              label: 'Next',
             ),
           ],
         ),
