@@ -9,6 +9,8 @@ The detailed evidence (POCs, scoring grids, logs) lives in the spikes under [`sp
 | ADR | Title | Scope | Status | Date |
 | --- | ----- | ----- | ------ | ---- |
 | [0000](0000-record-architecture-decisions.md) | Record architecture decisions | organisation | Accepted | 2026-12-01 |
+| [0001](0001-use-python-fastapi-backend-stack.md) | Use Python and FastAPI as the back-end stack | backend | Accepted | 2026-11-30 |
+| [0002](0002-use-postgresql-persistence-stack.md) | Use PostgreSQL, SQLAlchemy and Alembic as the persistence stack | persistence | Accepted | 2026-11-30 |
 
 ## Statuses
 
