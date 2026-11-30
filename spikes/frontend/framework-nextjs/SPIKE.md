@@ -4,7 +4,7 @@
 
 | Field               | Value                                        |
 | ------------------- | -------------------------------------------- |
-| Technology          | Next.js |
+| Technology          | Next.js 16 + TypeScript + npm + App Router (built-in routing) |
 | Evaluated by        | @Pierrick Simon                                         |
 | Date                | `2026-11-29`                                 |
 | Time spent          | 2h                                           |
@@ -14,6 +14,15 @@
 ## Overview
 
 Next.js is a React framework that adds file-based routing, server rendering and a build system on top of React. We considered it because it is well documented and very popular, and because routing is built in: to create a route, you create a directory inside `app/` with the name of the route and put a `page.tsx` file in it. No routing library is needed.
+
+The stack evaluated is made of four parts:
+
+| Part            | Choice                     | Why |
+| --------------- | -------------------------- | --- |
+| Framework       | Next.js 16 (React 19)      | React components, plus routing and build tooling included |
+| Language        | TypeScript 5               | Default in `create-next-app`; types the props, the route params (`[id]`) and the client generated from the OpenAPI file (point 2) |
+| Package manager | npm 10 (Node 22)           | Comes with Node, nothing extra to install; `package-lock.json` pins versions for CI and Docker. pnpm or Yarn also work with Next.js but were not tried |
+| Route manager   | Next.js App Router         | Built in, file-based: no React Router or other routing library to add |
 
 The catch for AREA: Next.js is a **full-stack** framework, which the specifications strongly discourage. This sheet checks how much that matters.
 
