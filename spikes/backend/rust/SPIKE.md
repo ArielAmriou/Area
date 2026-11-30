@@ -1,157 +1,144 @@
-# [Spike] Rust Backend (Axum) - viability for AREA
+# Rust (Axum) — Back-end spike
 
-| | |
-|---|---|
-| **Author** | Leroy Antoine |
-| **Date** | November 29, 2026 |
-| **Code** | `spikes/backend/rust/poc` |
-| **Time-box** | 2 h: **completed in 1 h 30 min** |
-| **Status** | Done |
-| **Recommendation** | Conditional go (final decision after the Django spike) |
+> Recap sheet for Rust with Axum, made from [TEMPLATE.md](../TEMPLATE.md).
+> The comparison and final choice are made in [DECISION.md](../DECISION.md).
 
 ---
 
-## 1. Framing
+## Identity
 
-### Question
-Can Rust, with the Axum framework, be used to build the AREA application server quickly and cleanly?
-
-### Context
-This spike feeds the back-end technology choice document (Milestone 1 - Plan). It will be compared with a Django spike carried out with **the same scope, the same criteria and the same time-box**.
-
-Starting point: no prior experience with Rust. Back-end experience limited to JavaScript (Express).
-
-### Scope
-Three goals, without a database:
-1. a health route;
-2. a call to an external API;
-3. a login route with password hashing.
-
-### Acceptance criteria
-- [x] `GET /health` returns `200` and `{"status": "ok"}`
-- [x] `GET /pull` calls an external API (JSONPlaceholder) and returns its result as JSON
-- [x] `POST /login` checks a password hashed with Argon2: `200` if correct, `401` otherwise
-
-> **Scope adjustment:** the initial goal was a login with `username` and `password`. Without a database, it was reduced to checking the password only. The expected body is a JSON string (`"12345"`), not an object. The Django spike will have to apply the same scope so that the comparison remains valid.
+| Field               | Value                                        |
+| ------------------- | -------------------------------------------- |
+| Technology          | Axum 0.8.9 (+ Tokio, reqwest, argon2, serde_json) |
+| Language            | Rust (2024 edition)                          |
+| Evaluated by        | Leroy Antoine                                |
+| Date                | `2026-11-29`                                 |
+| Time spent          | 1h30                                         |
 
 ---
 
-## 2. Tested stack
+## Overview
 
-| Component | Crate | Version | Role |
-|---|---|---|---|
-| Language | Rust | 2024 edition | - |
-| Web framework | `axum` | 0.8.9 | Routing, extractors, responses |
-| Async runtime | `tokio` | 1.54.1 (`full`) | Asynchronous execution, TCP listening |
-| HTTP client | `reqwest` | 0.13.5 (`json`) | External API call |
-| Hashing | `argon2` | 0.6.0 | Password hashing and verification |
-| JSON | `serde_json` | 1.0.154 | Building and reading JSON values |
+Axum is a Rust web framework for building HTTP APIs, running on the Tokio async runtime. Routes are plain async functions, and incoming data is extracted and checked against the declared types. We are considering it for AREA to find out whether Rust can be used to build the application server quickly and cleanly.
+
+**The ecosystem covers the needs of the POC.** There is a mature crate for each one (Axum, reqwest, argon2, serde_json), with examples on docs.rs. APIs change between versions: argon2 0.6 differs from existing tutorials.
+
+Starting point: no prior experience with Rust, and back-end experience limited to JavaScript (Express). It was a pleasant language to use, quick to pick up for the needs of the spike, and it encourages writing clean and explicit code.
 
 ---
 
-## 3. Result
+## POC objectives
 
-### Implemented routes
+### 1. Health route
 
-| Method | Route | Behavior | Response |
-|---|---|---|---|
-| `GET` | `/health` | Returns the server status | `200` `{"status": "ok"}` |
-| `GET` | `/pull` | Calls `https://jsonplaceholder.typicode.com/todos/1` and returns the result | `200` `{"result": {...}}` |
-| `POST` | `/login` | Hashes the reference password, then checks the one in the body | `200` `{"message": "logged in"}` or `401` `{"error": "invalid credentials"}` |
+- **Goal:** `GET /health` returns a 200 with a small JSON body.
+- **How it was done:** one async handler returning `Json<Value>`, registered on the `Router` with `.route("/health", get(health))` ([main.rs](poc/src/main.rs)).
+- **Result:** OK
 
-### How to reproduce
+### 2. External API call
 
-Start the server from `spikes/backend/rust/poc`:
+- **Goal:** a route calls a public third-party API and returns part of its response.
+- **How it was done:** `GET /pull` calls `https://jsonplaceholder.typicode.com/todos/1` with `reqwest` (async) and returns the whole JSON response under a `result` key. There is no error handling: both steps (sending the request, reading the body) use `.unwrap()`, so a failure of the external API makes the handler panic instead of returning a `502`.
+- **Result:** OK
 
-```bash
-cargo run
-```
+### 3. Login (no database)
 
-The server listens on `http://localhost:3000`.
-
-| Test | Request | Expected result |
-|---|---|---|
-| Health | `GET /health` | `200` |
-| External API | `GET /pull` | `200` with the content of todo #1 |
-| Correct password | `POST /login`, `Content-Type: application/json`, body `"12345"` | `200` |
-| Wrong password | `POST /login`, `Content-Type: application/json`, body `"wrong"` | `401` |
-| Invalid body | `POST /login`, `Content-Type: application/json`, body `{"password": "12345"}` | `422` (automatically rejected by Axum) |
+- **Goal:** username / password checked against an in-memory user list, returns a token; a protected route reads it.
+- **How it was done:** **only partly implemented.** `POST /login` takes the password alone, as a JSON string (`"12345"`), and checks it with the `argon2` crate against a hardcoded reference password: `200` if correct, `401` otherwise. The reference password is hashed again on every request. There is **no username, no user list, no token and no protected route**.
+- **Result:** Not completed (password check only)
 
 ---
 
-## 4. Log
+## Fit with the specifications
 
-| Step | What was done | Difficulties |
-|---|---|---|
-| Setup | Installed Rust via `rustup`, created the project with `cargo new`, added the dependencies with `cargo add` | None |
-| Health route | Created the `Router`, first handler returning JSON | Type inference error on the `Router` (see 5.1) |
-| Server startup | Added `#[tokio::main]`, `TcpListener` and `axum::serve` | Understanding `async`/`.await` and `.unwrap()` |
-| Login | Argon2 hashing of the reference password, verification of the received password, 200/401 responses | Errors 5.2 to 5.6 |
-| External API | GET call with `reqwest`, response decoded into a `Value` | Error 5.7 |
-| Manual tests | Checked the routes with Postman | Malformed request on the first try (parameter in the URL instead of the body) |
+### 1. OpenAPI description + browsable interface
 
----
+- **Specifications:** the server serves an OpenAPI description of its HTTP API with a browsable interface; it is the contract with the clients.
+- **Question:** is the description generated from the code, and is a Swagger / Redoc UI available out of the box?
+- **Answer:** not evaluated in the POC.  **Result:** Not evaluated
 
-## 5. Difficulties encountered
+### 2. Authentication (local, OIDC) and delegated access (OAuth2)
 
-All the difficulties are related to discovering the language. Each one was solved in a few minutes, relying on the compiler messages.
+- **Specifications:** local accounts with confirmation, sign-in with an external OIDC provider, OAuth2 access to third-party services.
+- **Question:** what does the framework provide, and what library would we add?
+- **Answer:** the POC only covers password hashing and verification, for which we added the `argon2` crate. Tokens, OIDC and OAuth2 were not evaluated.  **Result:** Not evaluated
 
-| # | Error | Cause | Solution | What it shows |
-|---|---|---|---|---|
-| 5.1 | `E0283`: *type annotations needed* on `Router` | The router was created without being used: the compiler could not infer the type of its state | Started the server with `axum::serve(listener, app)` | All types must be known at compile time, and the compiler infers them from usage |
-| 5.2 | `E0277`: `?` not allowed in a function returning `Json<Value>` | `?` only works in a function that returns a `Result` | Replaced with `.unwrap()` or a `match` | Rust forces you to decide explicitly how each error is handled |
-| 5.3 | `E0308`: *expected `&[u8]`, found `String`* | Argon2 expects bytes, not text | Converted with `.as_bytes()` | No implicit type conversion, unlike JS |
-| 5.4 | Logic bug (no compilation error) | `.to_string()` on a `Value` returns its JSON representation, quotes included | Used `.as_str()` | The compiler does not catch everything: logic errors are still possible |
-| 5.5 | Unknown types (`Deserialize`, `StatusCode`) | Missing imports | Added the `use` statements (with help from rust-analyzer using `Ctrl+.`) | Everything must be imported explicitly; the tooling helps a lot |
-| 5.6 | `422 Unprocessable Entity`: *invalid type: map, expected a string* | The body sent was an object while the handler expected a string | Sent a JSON string in the body | Incoming JSON is automatically validated against the declared type before reaching the handler |
-| 5.7 | `E0277`: `Serialize` not implemented for `Response` and `Error` | `reqwest::get` returns a `Result<Response>`, not the data | Chained `.await.unwrap().json().await.unwrap()`, with the `Value` type specified | Each step (sending, reading the body) is explicit and can fail |
+### 3. Outbound calls to third-party services
+
+- **Specifications:** the engine calls many external APIs (actions, reactions).
+- **Question:** is there a good (async) HTTP client, and is concurrency handled well?
+- **Answer:** `reqwest` is an async client that works in Axum's async handlers on Tokio. The POC makes a single call per request: behaviour under many concurrent calls was not tested.  **Result:** OK for a single call, concurrency not evaluated
 
 ---
 
-## 6. Evaluation
+## Security
 
-| Criterion | Score | Justification |
-|---|---|---|
-| Development speed | 5/5 | All three goals were reached in 1 h 30 min out of a 2 h time-box, with no prior knowledge of the language. |
-| Learning curve | 4/5 | Seven difficulties in 1 h 30 min, all related to new concepts (`Result`, traits, strict types, `async`). Compiler messages are detailed and guide you to the fix, but getting started takes a real investment. |
-| Documentation and ecosystem | 4/5 | There is a mature crate for every need (Axum, reqwest, Argon2, serde_json), with examples on docs.rs. Watch out: the API changes between versions (Argon2 0.6 differs from existing tutorials). |
-| Security | 4/5 | Strict typing, automatic validation of incoming JSON, Argon2 readily available, memory safety guaranteed by the language. Application security still depends on the developer. |
-| Robustness and error handling | 4/5 | The language forces you to handle every possible error. In the spike, errors are handled with `.unwrap()`, which would crash a request if the external API did not respond. |
-| Compile time | 2/5 | Not measured precisely. Compilation is noticeably longer than with JavaScript, which has none, especially the first one with all the dependencies. |
-| Performance | Not evaluated | Not measured in this spike. Rust's reputation on this point remains to be verified by measurement. |
+- **Input validation by default:** the body is checked against the type declared by the handler before the handler runs. In the POC, sending an object where a string is expected returns `422`.
+- **Auth / token handling (hashing, JWT, expiry):** passwords are verified with Argon2 (default parameters). The reference password is hardcoded in plain text in the source and hashed on each request: this is only acceptable without a database. No token, JWT or expiry was implemented.
+- **Known vulnerabilities (CVE, `pip-audit` / `npm audit`), patch responsiveness:** not checked. To run with `cargo audit` on `Cargo.lock`.
+- **Added attack surface (transitive dependencies):** 5 direct dependencies; `Cargo.lock` lists about 200 packages (all platforms and optional targets included, so not all are necessarily compiled).
 
-### Developer feedback
-A pleasant language to use, quick to pick up for the needs of the spike, with a rich ecosystem. It encourages writing clean and explicit code.
+The language also guarantees memory safety in safe code and enforces strict typing. Application security still depends on the developer.
 
 ---
 
-## 7. Risks and limitations
+## Scores
 
-- **Compile time:** it slows down the "change → test" loop and could lengthen the Docker build and CI.
-- **Error handling in the spike:** the `.unwrap()` calls are acceptable for a prototype, but an external API error currently crashes the request instead of returning a `502`.
-- **Simplified login:** the reference password hash is recomputed on every request. In the product, it would be stored in the database and only verified.
+> From 1 to 5. Weights are defined in [DECISION.md](../DECISION.md).
 
----
-
-## 8. What remains unknown
-
-- Database access (options: `sqlx`, `SeaORM`, `Diesel`).
-- Actual performance and memory usage.
-- Build time in Docker.
-- The whole team's ability to maintain Rust code.
-
----
-
-## 9. Recommendation
-
-**Conditional go.** Rust/Axum is viable for the AREA backend: all three goals were reached within the time-box by a developer new to Rust, with an ecosystem that covers the project's needs and a language that enforces rigorous error handling.
-
-The final decision will be made after the comparison with the Django spike, conducted on the same scope and with the same criteria.
+| Criterion                       | Score | Comment |
+| ------------------------------- | ----- | ------- |
+| Security                        | 4 | Typed input validation, Argon2 readily available, memory safety; auth to build ourselves |
+| OpenAPI / Swagger support       | - | Not evaluated |
+| Authentication support          | - | Only password hashing was tried |
+| External API calls (async)      | - | One async call with reqwest worked; not scored yet |
+| Ease of writing routes          | - | Not scored yet |
+| Team familiarity                | - | The evaluator had no prior experience; the rest of the team was not assessed |
+| Docker build                    | - | Not evaluated |
+| Tests / CI tooling              | - | Not evaluated |
+| Maturity / community / docs     | 4 | Mature crates and docs.rs examples; APIs change between versions |
 
 ---
 
-## 10. Next steps
+## Strengths / weaknesses
 
-1. Carry out the Django spike with the same scope, the same criteria and the same time-box.
-2. Measure the compile time and performance of both solutions, so these criteria can be scored on data.
-3. Write the back-end comparison document and make the decision.
+| Strengths | Weaknesses |
+| --------- | ---------- |
+| Health route and external call done quickly, with no prior knowledge of Rust | Real learning curve: `Result`, traits, strict types, `async` |
+| Detailed compiler messages that guide you to the fix | Compile time noticeably longer than JavaScript (which has none), especially the first build; not measured. It could slow down development, Docker builds and CI |
+| Incoming JSON validated against the declared type | The whole team's ability to maintain Rust code is unknown |
+| Explicit error handling enforced by the language | Library APIs change between versions (argon2 0.6) |
+| A crate for each need of the POC | Not evaluated: database access (`sqlx`, `SeaORM`, `Diesel`), performance, memory usage |
+
+---
+
+## POC
+
+- **Code:** `spikes/backend/rust/`
+- **How to run:**
+
+  ```sh
+  cd spikes/backend/rust/poc
+  cargo run
+  ```
+
+  The server listens on <http://localhost:3000>. The routes were tested manually with Postman.
+- **Routes:** `GET /health`, `GET /pull`, `POST /login`.
+
+  | Test | Request | Expected result |
+  | ---- | ------- | --------------- |
+  | Health | `GET /health` | `200` `{"status": "ok"}` |
+  | External API | `GET /pull` | `200` `{"result": {...}}` (todo #1) |
+  | Correct password | `POST /login`, `Content-Type: application/json`, body `"12345"` | `200` `{"message": "logged in"}` |
+  | Wrong password | same, body `"wrong"` | `401` `{"error": "invalid credentials"}` |
+  | Invalid body | same, body `{"password": "12345"}` | `422` |
+
+- **Dead ends encountered:** all related to discovering the language, each solved in a few minutes with the help of the compiler messages.
+  - `E0283` *type annotations needed* on `Router`: the router was created but not used, so its state type could not be inferred. Fixed by serving it with `axum::serve(listener, app)`.
+  - `E0277` on `?` in a function returning `Json<Value>`: `?` only works in a function returning a `Result` (or `Option`). Replaced with `.unwrap()` or a `match`.
+  - `E0308` *expected `&[u8]`, found `String`*: Argon2 expects bytes. Fixed with `.as_bytes()`.
+  - Logic bug with no compile error: `.to_string()` on a `Value` keeps the JSON quotes. Fixed with `.as_str()`.
+  - Missing imports (`Deserialize`, `StatusCode`): added the `use` statements, with help from rust-analyzer (`Ctrl+.`).
+  - `422` *invalid type: map, expected a string*: the body sent was an object while the handler expected a string.
+  - `E0277` `Serialize` not implemented for `Response` and `Error`: `reqwest::get` returns a `Result<Response>`, not the data. Fixed by awaiting the request, then `.json()`, with the `Value` type specified.
+  - First Postman request was malformed: the parameter was in the URL instead of the body.
