@@ -12,6 +12,7 @@ The detailed evidence (POCs, scoring grids, logs) lives in the spikes under [`sp
 | [0001](0001-use-python-fastapi-backend-stack.md) | Use Python and FastAPI as the back-end stack | backend | Accepted | 2026-11-30 |
 | [0002](0002-use-postgresql-persistence-stack.md) | Use PostgreSQL, SQLAlchemy and Alembic as the persistence stack | persistence | Accepted | 2026-11-30 |
 | [0003](0003-use-react-vite-web-client-stack.md) | Use React, TypeScript and Vite as the web client stack | frontend (web) | Accepted | 2026-11-30 |
+| [0004](0004-use-github-projects-and-kanban-for-organisation.md) | Use GitHub Projects and Kanban to organise the project | organisation | Accepted | 2026-11-30 |
 
 ## Statuses
 
