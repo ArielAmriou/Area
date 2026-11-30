@@ -2,7 +2,7 @@
 
 > Recap sheet for **one** tool evaluated during the organisation spike.
 > Copy this file to `spikes/organisation/<tool>/SPIKE.md` (e.g. `notion/SPIKE.md`), one sheet per candidate.
-> All sheets use the same objectives and criteria, so the tools can be compared.
+> All sheets use the same objectives and criteria. The comparison and final choice are made in [DECISION.md](DECISION.md).
 
 ---
 

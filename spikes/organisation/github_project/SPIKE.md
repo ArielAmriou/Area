@@ -1,6 +1,7 @@
 # GitHub Projects — Organisation spike
 
 > Recap sheet for GitHub Projects, made from [TEMPLATE.md](../TEMPLATE.md).
+> The comparison and final choice are made in [DECISION.md](../DECISION.md).
 
 ---
 
@@ -13,7 +14,7 @@
 | Plan evaluated      | GitHub Free (limits below are those of this plan)                 |
 | Evaluated by        | Leroy Antoine                                                     |
 | Date                | `2026-11-30`                                                      |
-| Time spent          | Not timed: the evaluation relies on the team's existing knowledge |
+| Time spent          | 30min                                                             |
 
 ---
 
