@@ -88,17 +88,17 @@ The language also guarantees memory safety in safe code and enforces strict typi
 
 > From 1 to 5. Weights are defined in [DECISION.md](../DECISION.md).
 
-| Criterion                       | Score | Comment |
-| ------------------------------- | ----- | ------- |
-| Security                        | 4 | Typed input validation, Argon2 readily available, memory safety; auth to build ourselves |
-| OpenAPI / Swagger support       | - | Not evaluated |
-| Authentication support          | - | Basic local login done by hand; not scored yet |
-| External API calls (async)      | - | One async call with reqwest worked; not scored yet |
-| Ease of writing routes          | - | Not scored yet |
-| Team familiarity                | - | The evaluator had no prior experience; the rest of the team was not assessed |
-| Docker build                    | - | Not evaluated |
-| Tests / CI tooling              | - | Not evaluated |
-| Maturity / community / docs     | 4 | Mature crates and docs.rs examples; APIs change between versions |
+| Criterion                       | Score | Comment                                                                                  |
+| ------------------------------- |-------|------------------------------------------------------------------------------------------|
+| Security                        | 4     | Typed input validation, Argon2 readily available, memory safety; auth to build ourselves |
+| OpenAPI / Swagger support       | 3     | Not tested (estimate): External crates exists                                                                   |
+| Authentication support          | 3     | Basic local login done by hand                                                           |
+| External API calls (async)      | 4     | One async call with reqwest worked                                                       |
+| Ease of writing routes          | 5     |                                                                                          |
+| Team familiarity                | 0     | Nobody has ever done rust                                                                |
+| Docker build                    | 3     | Not tested (estimate): multi-stage build, small image possible; slow builds without dependency caching |
+| Tests / CI tooling              | 4     | Not tested (estimate): cargo test, rustfmt, clippy are official tools; CI needs caching |
+| Maturity / community / docs     | 4     | Mature crates and docs.rs examples; APIs change between versions                         |
 
 ---
 
