@@ -16,6 +16,14 @@ async fn pull_api() -> Json<Value> {
 
     Json(json!({"result": fetch_result}))
 }
+fn users() -> Value {
+    json!({
+        "antoine": "12345",
+        "daniel": "oui",
+        "jeanpierre": "test"
+    })
+}
+
 async fn login(Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
     let invalid = (
         StatusCode::UNAUTHORIZED,
@@ -23,11 +31,7 @@ async fn login(Json(body): Json<Value>) -> (StatusCode, Json<Value>) {
     );
     let username = body["username"].as_str().unwrap_or("");
     let password = body["password"].as_str().unwrap_or("");
-    let users = json!({
-        "antoine": "12345",
-        "daniel": "oui",
-        "jeanpierre": "test"
-    });
+    let users = users();
     let Some(expected) = users[username].as_str() else {
         return invalid;
     };

@@ -44,8 +44,10 @@ Starting point: no prior experience with Rust, and back-end experience limited t
 ### 3. Login (no database)
 
 - **Goal:** username / password checked against an in-memory user list, returns a token; a protected route reads it.
-- **How it was done:** **only partly implemented.** `POST /login` takes the password alone, as a JSON string (`"12345"`), and checks it with the `argon2` crate against a hardcoded reference password: `200` if correct, `401` otherwise. The reference password is hashed again on every request. There is **no username, no user list, no token and no protected route**.
-- **Result:** Not completed (password check only)
+- **How it was done:** Axum for the routes, the `argon2` crate for password verification, no extra auth library ([main.rs](poc/src/main.rs)):
+  - `POST /login` takes `{"username", "password"}`, looks the user up in a hardcoded in-memory list, verifies the password with Argon2 and returns `{"access_token", "token_type": "bearer"}`, or `401`. The stored password is hashed on each login attempt for a known user;
+  - `GET /me` is the protected route: it reads the `Authorization: Bearer <token>` header by hand and returns the username, or `401` if the token is missing or unknown.
+- **Result:** With effort
 
 ---
 
@@ -61,7 +63,7 @@ Starting point: no prior experience with Rust, and back-end experience limited t
 
 - **Specifications:** local accounts with confirmation, sign-in with an external OIDC provider, OAuth2 access to third-party services.
 - **Question:** what does the framework provide, and what library would we add?
-- **Answer:** the POC only covers password hashing and verification, for which we added the `argon2` crate. Tokens, OIDC and OAuth2 were not evaluated.  **Result:** Not evaluated
+- **Answer:** the POC covers local login only: the `argon2` crate was added for password hashing, and the bearer token is read by hand from the request headers. Signed tokens, account confirmation, OIDC and OAuth2 were not evaluated.  **Result:** With effort for a basic local login, OIDC / OAuth2 not evaluated
 
 ### 3. Outbound calls to third-party services
 
@@ -73,8 +75,8 @@ Starting point: no prior experience with Rust, and back-end experience limited t
 
 ## Security
 
-- **Input validation by default:** the body is checked against the type declared by the handler before the handler runs. In the POC, sending an object where a string is expected returns `422`.
-- **Auth / token handling (hashing, JWT, expiry):** passwords are verified with Argon2 (default parameters). The reference password is hardcoded in plain text in the source and hashed on each request: this is only acceptable without a database. No token, JWT or expiry was implemented.
+- **Input validation by default:** Axum can check the body against the type declared by the handler before it runs (with a `String` body, sending an object returned `422`). `POST /login` now accepts any JSON value (`Value`) and reads the fields by hand: missing or non-string fields end in `401`. A typed struct (with `serde`) would restore this validation.
+- **Auth / token handling (hashing, JWT, expiry):** passwords are verified with Argon2 (default parameters), but they are hardcoded in plain text in the source. **The POC token is the username itself**: anyone who knows a username can access `/me` without a password. This is only acceptable for a prototype. Production needs stored password hashes and signed tokens (e.g. JWT) with an expiry.
 - **Known vulnerabilities (CVE, `pip-audit` / `npm audit`), patch responsiveness:** not checked. To run with `cargo audit` on `Cargo.lock`.
 - **Added attack surface (transitive dependencies):** 5 direct dependencies; `Cargo.lock` lists about 200 packages (all platforms and optional targets included, so not all are necessarily compiled).
 
@@ -90,7 +92,7 @@ The language also guarantees memory safety in safe code and enforces strict typi
 | ------------------------------- | ----- | ------- |
 | Security                        | 4 | Typed input validation, Argon2 readily available, memory safety; auth to build ourselves |
 | OpenAPI / Swagger support       | - | Not evaluated |
-| Authentication support          | - | Only password hashing was tried |
+| Authentication support          | - | Basic local login done by hand; not scored yet |
 | External API calls (async)      | - | One async call with reqwest worked; not scored yet |
 | Ease of writing routes          | - | Not scored yet |
 | Team familiarity                | - | The evaluator had no prior experience; the rest of the team was not assessed |
@@ -122,16 +124,20 @@ The language also guarantees memory safety in safe code and enforces strict typi
   cargo run
   ```
 
-  The server listens on <http://localhost:3000>. The routes were tested manually with Postman.
-- **Routes:** `GET /health`, `GET /pull`, `POST /login`.
+  The server listens on <http://localhost:3000>. The routes can be tested manually with Postman.
+- **Routes:** `GET /health`, `GET /pull`, `POST /login`, `GET /me`.
 
   | Test | Request | Expected result |
   | ---- | ------- | --------------- |
   | Health | `GET /health` | `200` `{"status": "ok"}` |
   | External API | `GET /pull` | `200` `{"result": {...}}` (todo #1) |
-  | Correct password | `POST /login`, `Content-Type: application/json`, body `"12345"` | `200` `{"message": "logged in"}` |
-  | Wrong password | same, body `"wrong"` | `401` `{"error": "invalid credentials"}` |
-  | Invalid body | same, body `{"password": "12345"}` | `422` |
+  | Correct credentials | `POST /login`, body `{"username": "antoine", "password": "12345"}` | `200` `{"access_token": "antoine", "token_type": "bearer"}` |
+  | Wrong password | `POST /login`, body `{"username": "antoine", "password": "wrong"}` | `401` `{"error": "invalid credentials"}` |
+  | Unknown user | `POST /login`, body `{"username": "nobody", "password": "12345"}` | `401` `{"error": "invalid credentials"}` |
+  | Valid token | `GET /me`, header `Authorization: Bearer antoine` | `200` `{"username": "antoine"}` |
+  | Missing or unknown token | `GET /me`, no header or `Bearer nobody` | `401` `{"error": "invalid token"}` |
+
+  `POST /login` requests need the `Content-Type: application/json` header.
 
 - **Dead ends encountered:** all related to discovering the language, each solved in a few minutes with the help of the compiler messages.
   - `E0283` *type annotations needed* on `Router`: the router was created but not used, so its state type could not be inferred. Fixed by serving it with `axum::serve(listener, app)`.
