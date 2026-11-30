@@ -87,17 +87,17 @@ The POC uses Django alone, without a dedicated API layer (Django REST Framework 
 
 > From 1 to 5. Weights are defined in [DECISION.md](../DECISION.md).
 
-| Criterion                       | Score | Comment |
-| ------------------------------- | ----- | ------- |
-| Security                        | 4 | Hashing, signing and CSRF protection built in; request body not validated |
-| OpenAPI / Swagger support       | - | Not evaluated |
-| Authentication support          | - | Basic local login with built-in utilities; not scored yet |
-| External API calls (async)      | - | One synchronous call; async not evaluated |
-| Ease of writing routes          | - | Not scored yet |
-| Team familiarity                | - | The evaluator had no prior experience; the rest of the team was not assessed |
-| Docker build                    | - | Not evaluated |
-| Tests / CI tooling              | - | Not evaluated |
-| Maturity / community / docs     | 3 | Very rich ecosystem; documentation thorough but dense for a beginner |
+| Criterion                       | Score | Comment                                                                                          |
+| ------------------------------- |-------|--------------------------------------------------------------------------------------------------|
+| Security                        | 4     | Hashing, signing and CSRF protection built in; request body not validated                        |
+| OpenAPI / Swagger support       | 3     | Not tested (estimate): via Django Ninja, or DRF + drf-spectacular; not built into Django         |
+| Authentication support          | 4     | Hashing and signed tokens built in, used in the POC; OIDC / OAuth2 not evaluated, need a library |
+| External API calls (async)      | 3     | One synchronous call with requests; async not tested                                             |
+| Ease of writing routes          | 4     | Simple views; URLs declared separately, CSRF exemption needed on POST /login                     |
+| Team familiarity                | 3     | No prior experience in django, but experience with python.                                       |
+| Docker build                    | 4     | Not tested (estimate): no compilation step; production server (Gunicorn / Uvicorn) to add        |
+| Tests / CI tooling              | 4     | Not tested (estimate): test runner built in; lint and format tools (e.g. Ruff) to add            |
+| Maturity / community / docs     | 3     | Very rich ecosystem; documentation thorough but dense for a beginner                             |
 
 ---
 
