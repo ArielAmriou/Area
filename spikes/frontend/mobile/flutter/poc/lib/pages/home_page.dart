@@ -8,9 +8,19 @@ class HomePage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Home')),
       body: Center(
-        child: OutlinedButton(
-          onPressed: () => Navigator.pushNamed(context, '/test'),
-          child: const Text('Test'),
+        child: Row(
+          mainAxisSize: .min,
+          spacing: 8,
+          children: [
+            OutlinedButton(
+              onPressed: () => Navigator.pushNamed(context, '/test'),
+              child: const Text('Test'),
+            ),
+            OutlinedButton(
+              onPressed: () => Navigator.pushNamed(context, '/1'),
+              child: const Text('Pages'),
+            ),
+          ],
         ),
       ),
     );
