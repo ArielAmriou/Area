@@ -1,170 +1,154 @@
-# [Spike] Django Backend - viability for AREA
+# Django — Back-end spike
 
-| | |
-|---|---|
-| **Author** | Leroy Antoine |
-| **Date** | November 29, 2026 |
-| **Code** | `spikes/backend/django/poc` |
-| **Time-box** | 2 h: **completed in about 1 h 15 min** |
-| **Status** | Done |
-| **Recommendation** | Conditional go (final decision in the back-end comparison document) |
+> Recap sheet for Django, made from [TEMPLATE.md](../TEMPLATE.md).
+> The comparison and final choice are made in [DECISION.md](../DECISION.md).
 
 ---
 
-## 1. Framing
+## Identity
 
-### Question
-Can Django be used to build the AREA application server quickly and cleanly?
-
-### Context
-This spike feeds the back-end technology choice document (Milestone 1 - Plan). It is compared with the Rust (Axum) spike, carried out with **the same scope, the same criteria and the same time-box**.
-
-Starting point: no prior experience with Django. Back-end experience limited to JavaScript (Express), then to the Rust spike done just before.
-
-### Scope
-Three goals, without a database:
-1. a health route;
-2. a call to an external API;
-3. a login route with password hashing.
-
-The project uses Django alone, without a dedicated API layer (Django REST Framework or Django Ninja), to stay as close as possible to the scope of the Rust spike.
-
-### Acceptance criteria
-- [x] `GET /health` returns `200` and `{"status": "ok"}`
-- [x] `GET /fetch` calls an external API and returns its result as JSON
-- [x] `POST /login` checks a hashed password: `200` if correct, `401` otherwise
-
-> **Differences from the Rust spike:**
-> - The external API called is `https://api.github.com/events`, not JSONPlaceholder. The goal (calling an API and returning its result) remains the same.
-> - Hashing uses **Argon2**, as in the Rust spike. It is not Django's default algorithm (PBKDF2): it requires the `argon2-cffi` package and the `PASSWORD_HASHERS` setting.
+| Field               | Value                                        |
+| ------------------- | -------------------------------------------- |
+| Technology          | Django 6.1.3 (+ argon2-cffi, requests)       |
+| Language            | Python 3.12                                  |
+| Evaluated by        | Leroy Antoine                                |
+| Date                | `2026-11-29`                                 |
+| Time spent          | 1h15                                         |
 
 ---
 
-## 2. Tested stack
+## Overview
 
-| Component | Package | Version | Role |
-|---|---|---|---|
-| Language | Python | 3.12 | - |
-| Web framework | `django` | 6.1.3 | Routing, views, JSON responses, password hashing |
-| Password hashing | `argon2-cffi` | 25.1.0 | Argon2 algorithm used by Django's hashers |
-| HTTP client | `requests` | 2.34.2 | External API call |
-| JSON decoding | `json` (standard library) | - | Reading the request body |
+Django is a full-featured Python web framework. It generates a project structure (project, apps, `manage.py`) and includes many building blocks: routing, password hashing, authentication, signing and CSRF protection. We are considering it for AREA to find out whether it can be used to build the application server quickly and cleanly.
+
+**The framework covers a lot out of the box, but the documentation is dense.** It is very thorough, but hard for a beginner to skim: for instance, the authentication page describes the full system (`User` model, sessions), which requires a database.
+
+The POC uses Django alone, without a dedicated API layer (Django REST Framework or Django Ninja). Starting point: no prior experience with Django, and back-end experience limited to JavaScript (Express), then to the Rust spike done just before.
 
 ---
 
-## 3. Result
+## POC objectives
 
-### Project structure
+### 1. Health route
 
-| File | Role |
-|---|---|
-| `manage.py` | Command-line entry point (generated, unmodified) |
-| `config/settings.py` | Project configuration |
-| `config/urls.py` | Main routes, which include those of the `api` app |
-| `api/urls.py` | App routes |
-| `api/views.py` | Views (handlers) for the three routes |
+- **Goal:** `GET /health` returns a 200 with a small JSON body.
+- **How it was done:** one view returning a `JsonResponse`, declared in `api/urls.py`, which is included by `config/urls.py` ([views.py](poc/api/views.py)).
+- **Result:** OK
 
-### Implemented routes
+### 2. External API call
 
-| Method | Route | Behavior | Response |
-|---|---|---|---|
-| `GET` | `/health` | Returns the server status | `200` `{"status": "ok"}` |
-| `GET` | `/fetch` | Calls `https://api.github.com/events` and returns the result | `200` `{"response": [...]}` |
-| `POST` | `/login` | Hashes the reference password, then checks the one in the body | `200` `{"status": "logged in"}` or `401` `{"status": "wrong password"}` |
+- **Goal:** a route calls a public third-party API and returns part of its response.
+- **How it was done:** `GET /fetch` calls `https://api.github.com/events` with `requests` (synchronous) and returns the whole JSON response under a `response` key. There is no error handling and no timeout: the HTTP status of the external API is not checked, so a GitHub error (e.g. rate limit exceeded) is returned with a `200`. An unreachable API or a non-JSON response causes a `500`, and `requests` waits indefinitely by default.
+- **Result:** OK
 
-### How to reproduce
+### 3. Login (no database)
 
-From `spikes/backend/django/poc`, with the virtual environment activated:
-
-```bash
-pip install -r requirements.txt
-python manage.py runserver
-```
-
-The server listens on `http://localhost:8000`. The warning about unapplied migrations can be ignored: the spike does not use a database.
-
-| Test | Request | Expected result |
-|---|---|---|
-| Health | `GET /health` | `200` |
-| External API | `GET /fetch` | `200` with the list of GitHub events |
-| Correct password | `POST /login`, `Content-Type: application/json`, body `"12345"` | `200` |
-| Wrong password | `POST /login`, `Content-Type: application/json`, body `"wrong"` | `401` |
+- **Goal:** username / password checked against an in-memory user list, returns a token; a protected route reads it.
+- **How it was done:** only Django built-in utilities (`argon2-cffi` is needed for the Argon2 hasher), no external auth library ([views.py](poc/api/views.py)):
+  - `POST /login` takes `{"username", "password"}`, looks the user up in a hardcoded in-memory dict, verifies the password with `make_password` / `check_password` and returns `{"access_token", "token_type": "bearer"}`, or `401`. The stored password is hashed on each login attempt for a known user;
+  - the token is the username, timestamped and signed with `django.core.signing`;
+  - `GET /me` is the protected route: it reads the `Authorization: Bearer <token>` header, checks the signature and the age of the token (1 hour maximum), and returns the username, or `401`.
+- **Result:** With effort
 
 ---
 
-## 4. Log
+## Fit with the specifications
 
-| Step | What was done | Difficulties |
-|---|---|---|
-| Setup | Created a virtual environment, installed Django with `pip` | None |
-| Project creation | `django-admin startproject`, then `startapp api` | Understanding the project / app / `manage.py` structure (see 5.1) |
-| Routes | Declared the routes in `config/urls.py` and `api/urls.py` | None |
-| Health route | View returning a `JsonResponse` | None |
-| Login | Hashing with `make_password`, checking with `check_password` | Difficulties 5.2 to 5.7 |
-| External API | GET call with `requests`, result returned | None |
-| Manual tests | Checked the routes with Postman | None |
+### 1. OpenAPI description + browsable interface
 
----
+- **Specifications:** the server serves an OpenAPI description of its HTTP API with a browsable interface; it is the contract with the clients.
+- **Question:** is the description generated from the code, and is a Swagger / Redoc UI available out of the box?
+- **Answer:** not evaluated in the POC. Django alone was used; the API layers that could provide it (Django REST Framework, Django Ninja) were not tried.  **Result:** Not evaluated
 
-## 5. Difficulties encountered
+### 2. Authentication (local, OIDC) and delegated access (OAuth2)
 
-| # | Difficulty | Cause | Solution | What it shows |
-|---|---|---|---|---|
-| 5.1 | Where should the code go? | Django generates an imposed structure (project, apps, `manage.py`, `views.py`, `urls.py`) with no main file to write yourself | Views in `api/views.py`, routes in the `urls.py` files | A confusing structure at first, but the same from one Django project to another |
-| 5.2 | Authentication documentation hard to use | The authentication page describes the full system (`User` model, sessions), which requires a database | Used the password management page (`make_password`, `check_password`) | Very thorough but dense documentation, hard for a beginner to skim |
-| 5.3 | `403 Forbidden`: *CSRF verification failed* | CSRF protection, enabled by default, blocks POST requests that do not come from an HTML form | `@csrf_exempt` decorator on the login view | Security enabled by default, designed for a website rather than an API |
-| 5.4 | Login always fails | The whole `request` object was passed to `make_password` instead of the password | Read the password from the request body | `request` contains the whole request; you have to extract the data yourself |
-| 5.5 | Login always fails | The received password was hashed before being passed to `check_password`, which expects the plain-text password | Passed the plain-text password to `check_password` | Same salted hashing misunderstanding as in Rust |
-| 5.6 | Login always fails | `str(request.body)` returns the Python representation of the bytes (`b'"12345"'`), not their content | Decoded with `json.loads(request.body)` | No error is reported: the bug only shows at runtime |
-| 5.7 | A wrong password returns `200` | The status was not specified in the failure response | Added `status=401` | The default status is 200 and nothing flags the omission |
+- **Specifications:** local accounts with confirmation, sign-in with an external OIDC provider, OAuth2 access to third-party services.
+- **Question:** what does the framework provide, and what library would we add?
+- **Answer:** password hashing and signed, expiring tokens are built in and were used in the POC. Django also has a full authentication system (`User` model, `authenticate()`, sessions), not tried because it requires a database. Using it with tokens rather than sessions (needed by the mobile client), account confirmation, OIDC and OAuth2 were not evaluated.  **Result:** With effort for a basic local login, OIDC / OAuth2 not evaluated
+
+### 3. Outbound calls to third-party services
+
+- **Specifications:** the engine calls many external APIs (actions, reactions).
+- **Question:** is there a good (async) HTTP client, and is concurrency handled well?
+- **Answer:** `requests` is simple to use but synchronous. An async client, async views, concurrency and background tasks for the hooks were not tried.  **Result:** OK for a single synchronous call, async not evaluated
 
 ---
 
-## 6. Evaluation
+## Security
 
-| Criterion | Score | Justification |
-|---|---|---|
-| Development speed | 5/5 | All three goals were reached in about 1 h 15 min out of a 2 h time-box, with no prior knowledge of Django. |
-| Learning curve | 3/5 | Seven difficulties, mostly related to the framework's imposed structure and the login logic. Python syntax is accessible, but logic errors are only detected at runtime. |
-| Documentation and ecosystem | 3/5 | Very rich ecosystem: hashing, authentication and CSRF protection are built into the framework. Documentation is thorough but dense, hard for a beginner to use quickly. |
-| Security | 4/5 | Built-in password hashing, CSRF protection enabled by default, full authentication system available. However, the request body is not validated automatically. |
-| Robustness and error handling | 2/5 | Nothing forces you to handle errors: invalid JSON or an unavailable external API cause a 500 error. Type annotations are optional and not checked at runtime. |
-| Compile time | 5/5 | No compilation. The server reloads automatically on every change. |
-| Performance | Not evaluated | Not measured in this spike. |
+- **Input validation by default:** none for the JSON body in this setup: it is decoded and read by hand. Missing credentials return `401`, but invalid JSON or a body that is not an object causes a `500`.
+- **Auth / token handling (hashing, JWT, expiry):** passwords are verified with Argon2, set with `PASSWORD_HASHERS` (Django's default is PBKDF2). The token is signed (not a JWT) and rejected after 1 hour; its content is readable, and it cannot be revoked individually. **Passwords are hardcoded in plain text and `SECRET_KEY`, which signs the tokens, is committed in `settings.py`**: anyone with the repository can forge a token for a server using this key. CSRF protection, enabled by default, is disabled on `/login`. `DEBUG` is enabled. This is only acceptable for a prototype.
+- **Known vulnerabilities (CVE, `pip-audit` / `npm audit`), patch responsiveness:** `pip-audit -r requirements.txt` reported no known vulnerabilities on 2026-11-30. Patch responsiveness was not evaluated.
+- **Added attack surface (transitive dependencies):** 3 direct dependencies (Django, `argon2-cffi`, `requests`), 12 pinned packages in `requirements.txt`.
 
 ---
 
-## 7. Risks and limitations
+## Scores
 
-- **No error handling in the spike:** a body that is not valid JSON, or an unavailable external API, causes a 500 error.
-- **No timeout on the external call:** `requests` applies none by default. If the API does not respond, the request waits indefinitely.
-- **CSRF protection disabled** on the login view. Acceptable for a token-based API, but must be addressed explicitly in the project.
-- **Manual body validation:** the body type is not checked. A JSON object instead of a string is not rejected cleanly.
-- **Simplified login:** the reference password hash is recomputed on every request, as in the Rust spike.
-- **Development configuration:** the `SECRET_KEY` is written in plain text in `settings.py` and `DEBUG` is enabled. Both will have to be managed with environment variables in the project.
+> From 1 to 5. Weights are defined in [DECISION.md](../DECISION.md).
 
----
-
-## 8. What remains unknown
-
-- Which API layer to choose: Django REST Framework or Django Ninja.
-- Using the built-in authentication system (`User` model, `authenticate()`) with tokens rather than sessions, which the mobile client requires.
-- The ability to run background tasks for the hooks (Celery, asynchronous tasks).
-- Actual performance and memory usage.
-- Build time in Docker.
+| Criterion                       | Score | Comment |
+| ------------------------------- | ----- | ------- |
+| Security                        | 4 | Hashing, signing and CSRF protection built in; request body not validated |
+| OpenAPI / Swagger support       | - | Not evaluated |
+| Authentication support          | - | Basic local login with built-in utilities; not scored yet |
+| External API calls (async)      | - | One synchronous call; async not evaluated |
+| Ease of writing routes          | - | Not scored yet |
+| Team familiarity                | - | The evaluator had no prior experience; the rest of the team was not assessed |
+| Docker build                    | - | Not evaluated |
+| Tests / CI tooling              | - | Not evaluated |
+| Maturity / community / docs     | 3 | Very rich ecosystem; documentation thorough but dense for a beginner |
 
 ---
 
-## 9. Recommendation
+## Strengths / weaknesses
 
-**Conditional go.** Django is viable for the AREA backend: all three goals were reached faster than with Rust, without compilation, and the framework includes many building blocks useful to the project (hashing, authentication, CSRF protection). On the other hand, it imposes a structure to learn and leaves error handling and input validation up to the developer.
-
-The final decision will be made in the back-end comparison document, based on this spike and the Rust spike.
+| Strengths | Weaknesses |
+| --------- | ---------- |
+| All the initial routes done quickly, with no prior knowledge of Django | Imposed project structure, confusing at first (but the same from one project to another) |
+| Password hashing and signed tokens built in | Dense documentation, hard for a beginner to skim |
+| CSRF protection enabled by default | CSRF protection is designed for HTML forms and has to be handled explicitly for an API |
+| No compilation, the development server reloads on every change | No automatic validation of the JSON body in this setup; logic errors only show at runtime |
+| Accessible Python syntax | Error handling is not enforced: errors are easy to miss |
+| Full authentication system available | Not evaluated: API layer (DRF or Ninja), background tasks, performance, memory usage |
 
 ---
 
-## 10. Next steps
+## POC
 
-1. Write the back-end comparison document based on both spikes.
-2. Measure the performance of both solutions, so this criterion can be scored on data.
-3. If Django is chosen, evaluate Django REST Framework and Django Ninja.
+- **Code:** `spikes/backend/django/`
+- **How to run:**
+
+  ```sh
+  cd spikes/backend/django/poc
+
+  # build
+  python -m venv .venv
+  source .venv/bin/activate
+  pip install -r requirements.txt
+
+  # run
+  python manage.py runserver
+  ```
+
+  The server listens on <http://localhost:8000>. The warning about unapplied migrations can be ignored: the POC does not use a database. The routes can be tested manually with Postman.
+- **Routes:** `GET /health`, `GET /fetch`, `POST /login`, `GET /me`.
+
+  | Test | Request | Expected result |
+  | ---- | ------- | --------------- |
+  | Health | `GET /health` | `200` `{"status": "ok"}` |
+  | External API | `GET /fetch` | `200` `{"response": [...]}` (GitHub events, if GitHub accepts the call) |
+  | Correct credentials | `POST /login`, body `{"username": "antoine", "password": "12345"}` | `200` `{"access_token": "...", "token_type": "bearer"}` |
+  | Wrong password | `POST /login`, body `{"username": "antoine", "password": "wrong"}` | `401` `{"error": "invalid credentials"}` |
+  | Unknown user | `POST /login`, body `{"username": "nobody", "password": "12345"}` | `401` `{"error": "invalid credentials"}` |
+  | Valid token | `GET /me`, header `Authorization: Bearer <access_token>` | `200` `{"username": "antoine"}` |
+  | Missing or invalid token | `GET /me`, no header or `Bearer antoine` | `401` `{"error": "invalid token"}` |
+
+- **Dead ends encountered:**
+  - Where to put the code: Django generates a project structure with no main file to write yourself. Views went in `api/views.py`, routes in the `urls.py` files.
+  - The authentication documentation describes the full system, which requires a database. The password management page (`make_password`, `check_password`) was used instead.
+  - `403` *CSRF verification failed* on `POST`: fixed with `@csrf_exempt` on the login view.
+  - Login always failing: the whole `request` object was passed to `make_password` instead of the password.
+  - Login always failing: the received password was hashed before being passed to `check_password`, which expects plain text.
+  - Login always failing: `str(request.body)` returns the Python representation of the bytes (`b'"12345"'`). Fixed with `json.loads(request.body)`.
+  - A wrong password returned `200`: the status was not set. Fixed with `status=401`.
