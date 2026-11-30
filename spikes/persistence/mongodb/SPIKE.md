@@ -107,7 +107,7 @@ MongoDB works as a NoSQL, document-oriented database that stores data in a flexi
 | Team familiarity                | 2     | To adjust to the team |
 | Docker setup                    | 4     | Official images, volume and init scripts supported |
 | Tests / CI tooling              | 4     | Testcontainers module, easy throwaway containers |
-| Maturity / community / docs     | 5     | Very mature, large community, detailed docs |
+| Maturity / community / docs     | 3     | Very mature, large community, unclear docs |
 
 ---
 
