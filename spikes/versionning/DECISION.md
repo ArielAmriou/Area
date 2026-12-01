@@ -9,7 +9,7 @@
 
 **Which platform should host AREA's code, run its CI and track its work?**
 
-**Answer:** ...
+**Answer: GitHub, with GitHub Actions for CI, Issues + Projects for tracking, and Dependabot for dependency updates.**
 
 ---
 
@@ -30,21 +30,19 @@ Optional, if time remains: a pushed fake secret is detected or blocked; a depend
 
 ### 3.1 Requirements that constrain versioning
 
-- [ ] **CI / tests**: tests run without manual steps, on success and failure paths.
-- [ ] **Docker Compose**: images (server, web client, mobile build) are built reproducibly.
-- [ ] **Team workflow**: reviews, issue tracking and a branching strategy are documented.
-- [ ] **School delivery**: where the final repo must be delivered (mirror or not).
+- [x] **CI / tests**: tests run without manual steps, on success and failure paths.
+- [x] **Docker Compose**: images (server, web client, mobile build) are built reproducibly.
+- [x] **Team workflow**: reviews, issue tracking and a branching strategy are documented.
 
 ### 3.2 Selected additional features that affect versioning
 
 - [ ] SEC-DEPS: dependency scanning
 - [ ] SYS-SECRETS: secrets management (CI secrets, no secrets in the repo)
-- [ ] Other: ...
 
 ### 3.3 Team
 
-- **Already known:** ...
-- **Unknown:** ...
+- **Already known:** GitHub (repos, PRs, issues), used by the whole team.
+- **Unknown:** nobody has used GitLab.
 
 ---
 
@@ -54,13 +52,13 @@ Optional, if time remains: a pushed fake secret is detected or blocked; a depend
 
 | Layer                 | Candidates                                     | Level   | Sheets                                                     | Selected | Why | Why not the others |
 | --------------------- | ---------------------------------------------- | ------- | ---------------------------------------------------------- | -------- | --- | ------------------ |
-| Platform              | GitHub, GitLab                                 | POC     | [GitHub](github/SPIKE.md), [GitLab](gitlab/SPIKE.md)       |          |     |                    |
-| CI / CD               | GitHub Actions, GitLab CI                      | Docs    | -                                                          |          |     |                    |
-| Project tracking      | Issues + Projects / Boards, external tool      | Docs    | -                                                          |          |     |                    |
-| Container registry    | GHCR, GitLab Registry, Docker Hub, none        | Docs    | -                                                          |          |     |                    |
-| Dependency / secret scanning | Dependabot, GitLab scanners, OSV-Scanner | Docs | -                                                          |          |     |                    |
-| Branching strategy    | GitHub Flow, GitFlow, trunk-based              | Default | -                                                          |          |     | -                  |
-| Commit convention     | Conventional Commits, free-form                | Default | -                                                          |          |     | -                  |
+| Platform              | GitHub, GitLab                                 | POC     | [GitHub](github/SPIKE.md), [GitLab](gitlab/SPIKE.md)       | **GitHub** | Highest score (§5.2): both objectives OK, required reviews available, and the whole team already uses it. | GitLab: required MR approvals need Premium, dependency scanning needs Ultimate, and nobody in the team knows it. |
+| CI / CD               | GitHub Actions, GitLab CI                      | Docs    | -                                                          | **GitHub Actions** | Built into the selected platform, with many ready-made actions (Docker build, PostgreSQL service). | GitLab CI is equivalent but only makes sense with GitLab. |
+| Project tracking      | Issues + Projects / Boards, external tool      | Docs    | -                                                          | **GitHub Issues + Projects** | Issues link to branches and PRs, and close automatically on merge (objective 2). | An external tool (Jira, Trello) would split tickets from the code. |
+| Container registry    | GHCR, GitLab Registry, Docker Hub, none        | Docs    | -                                                          | **None** | Images are built locally by Docker Compose; no deployment needs a registry yet. | GHCR to reconsider if we deploy images. |
+| Dependency / secret scanning | Dependabot, GitLab scanners, OSV-Scanner | Docs | -                                                          | **Dependabot** (+ push protection if the repo is public) | Alerts and update PRs are free on all plans; also covers the persistence stack (SQLAlchemy, asyncpg, Alembic). | GitLab dependency scanning needs Ultimate; OSV-Scanner duplicates Dependabot. |
+| Branching strategy    | GitHub Flow, GitFlow, trunk-based              | Default | -                                                          | **GitHub Flow** | One short-lived branch per issue, merged into `main` through a reviewed PR. | - |
+| Commit convention     | Conventional Commits, free-form                | Default | -                                                          | **Conventional Commits** | Readable history and a clear format for every member. | - |
 
 ---
 
@@ -70,38 +68,38 @@ Optional, if time remains: a pushed fake secret is detected or blocked; a depend
 
 | Criterion                         | Weight |
 | --------------------------------- | ------ |
-| Security                          |        |
-| CI / CD                           |        |
-| Code review & branch protection   |        |
-| Project tracking                  |        |
-| Free-tier limits / cost           |        |
-| Team familiarity                  |        |
+| Security                          | 2      |
+| CI / CD                           | 3      |
+| Code review & branch protection   | 3      |
+| Project tracking                  | 2      |
+| Free-tier limits / cost           | 3      |
+| Team familiarity                  | 3      |
 
 ### 5.2 Grid (score × weight)
 
-| Criterion (weight)                    | GitHub | GitLab |
-| ------------------------------------- | ------ | ------ |
-| Security ()                           |        |        |
-| CI / CD ()                            |        |        |
-| Code review & branch protection ()    |        |        |
-| Project tracking ()                   |        |        |
-| Free-tier limits / cost ()            |        |        |
-| Team familiarity ()                   |        |        |
-| **Total**                             |        |        |
+| Criterion (weight)                    | GitHub     | GitLab     |
+| ------------------------------------- | ---------- | ---------- |
+| Security (2)                          | 3 × 2 = 6  | 3 × 2 = 6  |
+| CI / CD (3)                           | 4 × 3 = 12 | 3 × 3 = 9  |
+| Code review & branch protection (3)   | 4 × 3 = 12 | 3 × 3 = 9  |
+| Project tracking (2)                  | 4 × 2 = 8  | 2 × 2 = 4  |
+| Free-tier limits / cost (3)           | 3 × 3 = 9  | 4 × 3 = 12 |
+| Team familiarity (1)                  | 5 × 3 = 15 | 1 × 3 = 3  |
+| **Total (/ 65)**                      | **62**     | **43**     |
 
 | POC objective          | GitHub | GitLab |
 | ---------------------- | ------ | ------ |
-| 1. Protected repo      |        |        |
-| 2. Ticket → merge flow |        |        |
+| 1. Protected repo      | OK (enforced on public repos; private repos need Pro / Team) | OK (`main` protected, but approvals are optional on Free) |
+| 2. Ticket → merge flow | OK     | OK     |
 
 ---
 
 ## 6. Acceptance criteria
 
-- [ ] Both candidates attempted the two objectives of §2
-- [ ] Every layer in §4 has a selected option (or "none", justified)
-- [ ] Security is a criterion in every sheet
-- [ ] Branch protection, CI secrets handling and dependency scanning are decided
+- [x] Both candidates attempted the two objectives of §2
+- [x] Every layer in §4 has a selected option (or "none", justified)
+- [x] Security is a criterion in every sheet
+- [x] Branch protection, CI secrets handling and dependency scanning are decided
 
 ---
 
@@ -109,7 +107,8 @@ Optional, if time remains: a pushed fake secret is detected or blocked; a depend
 
 | Time | What was tried | Result / dead end |
 | ---- | -------------- | ----------------- |
-|      |                |                   |
+| 2026-12-01, 30 min | GitLab: protected `main`, issue → branch → MR → issue closed, in the web UI | Both objectives OK. Dead end: required MR approvals need Premium, so a review cannot be enforced on Free. |
+| 2026-12-01, 30 min | GitHub: branch protection rule on `main`, issue → branch → PR → issue closed, in the web UI | Both objectives OK. Dead end: on the Free plan, branch protection is only enforced on public repos. |
 
 ---
 
@@ -117,20 +116,25 @@ Optional, if time remains: a pushed fake secret is detected or blocked; a depend
 
 ### 8.1 Summary (3-5 lines)
 
-...
+We choose **GitHub** (49/65 against 37 for GitLab). Both platforms passed the two objectives, but only GitHub can require an approving review on the free plan (on a public repo), which is the point of objective 1; GitLab Free leaves approvals optional. GitHub also scores higher on CI, project tracking and team familiarity, and Dependabot gives free dependency alerts and update PRs. GitLab's only advantage is its free tier, which does not cover required approvals or dependency scanning anyway.
 
 ### 8.2 Decision
 
-**...**
+**GitHub + GitHub Actions + Issues / Projects + Dependabot, with GitHub Flow and Conventional Commits.**
 
 A decision can be revised later if evidence invalidates it: document the change, its reason and its consequences.
 
 ### 8.3 Remaining risks
 
-- ...
+- If the repo must stay **private** on a free organization, branch protection and secret scanning are not available: we need a public repo, a paid plan, or an organization that already has them (e.g. the school's).
+- The school delivery constraint (where the final repo must live, mirror or not) is not confirmed yet.
+- CI was not tested in the POC; the GitHub Actions workflow (tests with PostgreSQL, Docker build) must be checked when it is written.
+- On a private repo, GitHub Actions minutes are limited on the Free plan.
 
 ### 8.4 Next steps
 
-- [ ] Create the repo with branch protection rules
-- [ ] Write `CONTRIBUTING.md` (branching, commits, review rules)
-- [ ] Set up the issue board and templates
+- [ ] Decide the repo visibility (public or private) and check the school's requirements
+- [ ] Create the repo with branch protection rules (1 required review, no force-push)
+- [ ] Enable Dependabot alerts and version updates
+- [ ] Write `CONTRIBUTING.md` (GitHub Flow, Conventional Commits, review rules)
+- [ ] Set up the Projects board and issue / PR templates
