@@ -1,0 +1,3 @@
+[submodule "spikes/versionning/spikes/versionning/github/spike_github"]
+	path = spikes/versionning/spikes/versionning/github/spike_github
+	url = git@github.com:juliettesisto/spike_github.git

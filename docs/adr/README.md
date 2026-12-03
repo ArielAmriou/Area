@@ -1,0 +1,24 @@
+# Architecture Decision Records
+
+This folder records the significant architecture decisions of AREA, one decision per file. Why and how: [ADR-0000](0000-record-architecture-decisions.md). New ADRs start from [template.md](template.md).
+
+The detailed evidence (POCs, scoring grids, logs) lives in the spikes under [`spikes/`](../../spikes/). The ADRs summarise them and link back.
+
+## Index
+
+| ADR | Title | Scope | Status | Date |
+| --- | ----- | ----- | ------ | ---- |
+| [0000](0000-record-architecture-decisions.md) | Record architecture decisions | organisation | Accepted | 2026-12-01 |
+| [0001](0001-use-python-fastapi-backend-stack.md) | Use Python and FastAPI as the back-end stack | backend | Accepted | 2026-11-30 |
+| [0002](0002-use-postgresql-persistence-stack.md) | Use PostgreSQL, SQLAlchemy and Alembic as the persistence stack | persistence | Accepted | 2026-11-30 |
+| [0003](0003-use-react-vite-web-client-stack.md) | Use React, TypeScript and Vite as the web client stack | frontend (web) | Accepted | 2026-11-30 |
+| [0004](0004-use-github-projects-and-kanban-for-organisation.md) | Use GitHub Projects and Kanban to organise the project | organisation | Accepted | 2026-11-30 |
+| [0005](0005-use-github-for-versioning.md) | Use GitHub, GitHub Flow and Conventional Commits for versioning | versioning | Accepted | 2026-12-01 |
+| [0006](0006-use-react-native-expo-mobile-client-stack.md) | Use React Native, Expo and TypeScript as the mobile client stack | frontend (mobile) | Accepted | 2026-12-01 |
+
+## Statuses
+
+- **Proposed**: under discussion.
+- **Accepted**: in force. Never edited afterwards.
+- **Deprecated**: no longer relevant, with no replacement.
+- **Superseded**: replaced by a newer ADR, which is linked.
