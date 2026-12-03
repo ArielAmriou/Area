@@ -11,5 +11,6 @@ bun install
 bun run dev      # dev server
 bun run build    # type check + production build
 bun run lint     # ESLint
+bun run test     # tests (Vitest)
 bun run preview  # serve the production build locally
 ```
