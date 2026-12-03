@@ -21,3 +21,65 @@ API docs: `/docs` (Swagger UI), `/redoc` (Redoc), `/openapi.json`.
 Add a dependency with `uv add <package>` (`uv add --dev <package>` for dev tools).
 
 Routes are declared with `APIRouter` in `app/routers/` and registered in `app/main.py` with `app.include_router()`.
+
+## Database
+
+PostgreSQL runs in the `db` container. The connection (`app/database.py`) is built from the `POSTGRES_*` variables in the root `.env`.
+`POSTGRES_HOST=db` works inside docker compose; to run commands from your machine, use `POSTGRES_HOST=localhost`.
+
+## Migrations
+
+The schema is managed with [Alembic](https://alembic.sqlalchemy.org/). Migration files live in `migrations/versions/` and must be committed.
+
+Running Alembic from your machine (database in docker), run this first in your shell:
+
+```bash
+set -a; . ../.env; set +a; export POSTGRES_HOST=localhost
+```
+
+Or run the same commands inside the backend container: `docker compose exec backend uv run alembic ...`
+
+### Make a migration
+
+1. Create or change a model in `app/models/`. Models inherit from `Base` (`app/database.py`):
+
+   ```python
+   from sqlalchemy.orm import Mapped, mapped_column
+
+   from app.database import Base
+
+
+   class User(Base):
+       __tablename__ = "users"
+
+       id: Mapped[int] = mapped_column(primary_key=True)
+       email: Mapped[str] = mapped_column(unique=True)
+   ```
+
+2. For a new model file, import it in `app/models/__init__.py` (otherwise Alembic doesn't see it):
+
+   ```python
+   from .user import User as User
+   ```
+
+3. Generate the migration. Alembic compares the models with the database:
+
+   ```bash
+   uv run alembic revision --autogenerate -m "create users table"
+   ```
+
+4. Read the new file in `migrations/versions/` and fix it if needed. Autogenerate misses some changes, for example a renamed column shows up as a drop + add.
+5. Apply it:
+
+   ```bash
+   uv run alembic upgrade head
+   ```
+
+### Other commands
+
+```bash
+uv run alembic upgrade head      # apply all pending migrations (do this after pulling)
+uv run alembic downgrade -1      # undo the last migration
+uv run alembic current           # migration the database is at
+uv run alembic history           # list all migrations
+```
