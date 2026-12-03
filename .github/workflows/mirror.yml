@@ -31,8 +31,11 @@ jobs:
   linter:
     uses: ./.github/workflows/linter.yml
 
+  test:
+    uses: ./.github/workflows/test.yml
+
   push_to_mirror:
-    needs: [check_valid_repo, build, linter]
+    needs: [check_valid_repo, build, linter, test]
     if: ${{ needs.check_valid_repo.outputs.run_action == 'true' }}
     runs-on: ubuntu-latest
     steps:
