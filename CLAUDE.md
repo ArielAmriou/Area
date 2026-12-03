@@ -85,10 +85,28 @@ Project skills live in `.claude/skills/` (FastAPI, Postgres, React performance, 
 
 ## Git workflow
 
-- Branches: `feature/<scope>/<short-name>` created from `dev`. Pull requests target `dev`. `main` receives releases from `dev`.
-- Commits follow Conventional Commits: `type(scope): description`, for example `chore(backend): init backend-area with FastAPI and uv`.
-- Link every pull request to its GitHub issue.
-- Commit, push or open a pull request only when the user asks.
+Commit, push or open a pull request only when the user asks.
+
+### Branches
+
+- `<type>/<scope>/<short-name>` created from `dev`, one branch per issue. The type matches the kind of work, like commit types: `feature`, `fix`, `refactor`, `docs`, `chore`, `test`. Examples: `feature/docs/services`, `fix/backend/token-refresh`, `refactor/web/builder-nodes`.
+- `dev` is the integration branch. `main` only receives releases through a `dev` → `main` pull request.
+
+### Commits (Conventional Commits)
+
+- Format: `type(scope): description`. The scope is optional when the change spans several parts.
+- Types: `feat` (new feature), `fix` (bug fix), `docs` (documentation, ADRs, spikes sheets), `chore` (setup, tooling, dependencies, Docker), `refactor`, `test`.
+- Scopes: the part touched, such as `backend`, `web`, `mobile`, `docker`, `docs/adr`, `spike/<topic>`, or a feature name.
+- Description: English, lowercase, imperative mood, no final period, says what the commit does. Example: `chore(backend): init backend-area with FastAPI and uv`.
+- One logical change per commit.
+
+### Pull requests
+
+- Target `dev`. Title: a short English sentence describing the change (for example `Init backend, web and mobile projects`), not the branch name.
+- Body: one or two sentences on what and why, then a bullet list of the main changes (a `## Summary` heading is welcome for longer PRs). Mention risks or follow-ups if any.
+- Link the issue(s) the PR closes (`Closes #<n>`), so the card moves on the GitHub Projects board.
+- Add the matching labels: `backend`, `frontend`, `web`, `mobile`, `persistence`, `spike`, `documentation`.
+- At least one approving review before merging. Never force-push to `dev` or `main`.
 
 ## Rules for Claude
 
