@@ -1,46 +1,21 @@
-# Welcome to your Expo app 👋
+# mobile-area
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+AREA mobile client: React Native + Expo (TypeScript), with [Expo Router](https://docs.expo.dev/router/introduction) file-based routing.
 
-## Get started
+Stack choices: [spikes/frontend/mobile/DECISION.md](../../spikes/frontend/mobile/DECISION.md) and [ADR-0006](../../docs/adr/0006-use-react-native-expo-mobile-client-stack.md).
 
-1. Install dependencies
+## Scripts
 
-   ```bash
-   npm install
-   ```
+```bash
+bun install
+bun run start      # Expo dev server
+bun run android    # open on an Android emulator / device
+bun run ios        # open on an iOS simulator
+bun run web        # open in the browser
+bun run lint       # ESLint (expo lint)
+bunx tsc --noEmit  # type check
+```
 
-2. Start the app
+Add dependencies with `bunx expo install <package>` (not `bun add`): it picks versions compatible with the Expo SDK.
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Screens and layouts live in `src/app/`; the rest of the app code goes elsewhere in `src/`.
