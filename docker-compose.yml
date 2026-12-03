@@ -53,6 +53,29 @@ services:
         bun install --frozen-lockfile
         bun run dev --host 0.0.0.0 --port 5173
 
+  mobile:
+    image: oven/bun:1
+    container_name: mobile-area
+    depends_on:
+      - backend
+    networks:
+      - areanet
+    env_file:
+      - .env
+    tty: true
+    volumes:
+      - ./frontend/mobile-area/:/apps/mobile
+      - /apps/mobile/node_modules/
+    ports:
+      - "8081:8081"
+    command:
+      - /bin/bash
+      - -c
+      - |
+        cd /apps/mobile/
+        bun install --frozen-lockfile
+        bunx expo start --port 8081
+
 volumes:
   postgres:
 
