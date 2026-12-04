@@ -50,65 +50,81 @@ Each concept is explained in simple terms, often with an analogy. In the rest of
 
 <a id="a1"></a>
 
-### A.1 Building blocks
+## A.1 Building blocks
 
 <a id="client"></a>
 
-#### Client
+### Client
 
 The application the user interacts with: here, the React website and the React Native mobile app. A client holds no business logic: it displays data and sends the user's actions to the [server](#server).
 
 > **Analogy:** the client is the remote control. It has no intelligence of its own; it sends orders to the TV.
 
+---
+
 <a id="server"></a>
 
-#### Server (backend)
+### Server (backend)
 
 The program that holds the business logic and the data. It receives requests from the [clients](#client), processes them and sends back a response. In AREA, it is the FastAPI application.
 
+---
+
 <a id="api"></a>
 
-#### API
+### API
 
 The "menu" the [server](#server) offers to the [clients](#client): the list of available operations (log in, create an AREA, list services…) and the exact shape of the data to send and receive. In AREA, the API is described by an OpenAPI specification, which acts as the contract between the backend and the clients.
 
 > **Analogy:** in a restaurant, the menu tells you what you can order and how. You don't walk into the kitchen; you go through the menu.
 
+---
+
 <a id="http-request"></a>
 
-#### HTTP request
+### HTTP request
 
 A message sent by a [client](#client) to the [server](#server) to use the [API](#api), for example `POST /login`. The server answers with a status code (200 when everything is fine, 401 when unauthorized, 500 on error…) and data.
 
+---
+
 <a id="process"></a>
 
-#### Process
+### Process
 
 A running program. The same code can be started several times, as several independent processes: if one crashes, the others keep running.
 
 > **Analogy:** a recipe is the code; each cook preparing it at the same time is a process.
 
+---
+
 <a id="container"></a>
 
-#### Container
+### Container
 
 An isolated "box" (created with Docker) holding a [process](#process) and everything it needs to run: the language, the libraries, the configuration. A container behaves the same way on any machine.
 
+---
+
 <a id="docker-compose"></a>
 
-#### Docker Compose
+### Docker Compose
 
 A tool that describes, in a single file (`docker-compose.yml`), all the [containers](#container) of a project and how they communicate, then starts them all with a single command. The AREA subject requires it to build and run the product.
 
+---
+
 <a id="database"></a>
 
-#### Database
+### Database
 
 The program that stores data durably: users, AREAs, tokens, history. In AREA, it is PostgreSQL.
 
+---
+
 <a id="transaction"></a>
 
-#### Transaction
+### Transaction
 
 A group of operations on the [database](#database) that **all** succeed or **all** fail. There is never an in-between state.
 
@@ -116,53 +132,65 @@ A group of operations on the [database](#database) that **all** succeed or **all
 
 <a id="a2"></a>
 
-### A.2 Architectures
+## A.2 Architectures
 
 <a id="software-architecture"></a>
 
-#### Software architecture
+### Software architecture
 
 The way a piece of software is split into parts, and how those parts communicate. It determines what will be easy or hard to do later: adding a feature, supporting more users, surviving a failure.
 
+---
+
 <a id="monolith"></a>
 
-#### Monolith
+### Monolith
 
 An application whose whole backend is **a single program**: one codebase and one [deployment](#deployment). All its parts run together, in the same [process](#process) (or in several identical copies of that process), and call each other directly, like plain functions.
 
 > **Analogy:** a restaurant where a single person takes the orders, cooks and does the dishes.
 
+---
+
 <a id="module"></a>
 
-#### Module
+### Module
 
 A part of the code that groups everything related to one topic (authentication, workflows, connectors…) and only exposes a clear interface to the other parts. The rest of its inner workings stays hidden.
 
 > **Analogy:** a labelled drawer. You know what it holds without having to rummage through it.
 
+---
+
 <a id="modular-monolith"></a>
 
-#### Modular monolith
+### Modular monolith
 
 A [monolith](#monolith) whose code is organized into well-separated [modules](#module), with clear rules about who may call whom. It is still a single codebase and a single deployment, but organized as if it could be split one day.
 
+---
+
 <a id="microservice"></a>
 
-#### Microservice
+### Microservice
 
 A small, independent application that handles **a single domain** (authentication, for example). It has its own code, its own [container](#container) and often its own [database](#database). A microservices architecture combines several of these applications, which communicate **over the network**.
 
 > **Analogy:** a shopping mall. Each shop is independent, with its own staff and stock, and they talk to each other by phone.
 
+---
+
 <a id="coupling"></a>
 
-#### Coupling
+### Coupling
 
 How much two parts of the software depend on each other. **Tight** coupling means changing one forces you to change the other; **loose** coupling lets them evolve separately. A good [architecture](#software-architecture) aims for loose coupling.
 
+---
+
 <a id="api-gateway"></a>
 
-#### API Gateway
+### API Gateway
 
 In a [microservices](#microservice) architecture, the single entry point that receives every [request](#http-request) from the [clients](#client) and forwards it to the right service.
 
@@ -170,48 +198,58 @@ In a [microservices](#microservice) architecture, the single entry point that re
 
 <a id="a3"></a>
 
-### A.3 Background work
+## A.3 Background work
 
 <a id="sync-async"></a>
 
-#### Synchronous and asynchronous
+### Synchronous and asynchronous
 
 - **Synchronous:** the task is done **while** the requester waits, and the answer comes when it is finished.
 - **Asynchronous:** the task is recorded, the requester gets an immediate answer ("noted"), and the work happens later, in the background.
 
 > **Analogy:** a phone call is synchronous (you wait on the line for the answer); a letter is asynchronous (you send it and move on).
 
+---
+
 <a id="job"></a>
 
-#### Job (task)
+### Job (task)
 
 A unit of work to run in the background, described by data: for example "check new emails for user 12" or "run workflow 7 with this data".
 
+---
+
 <a id="job-queue"></a>
 
-#### Job queue
+### Job queue
 
 A waiting list where [jobs](#job) are dropped off and where [workers](#worker) pick them up in order. Jobs stay in it until they are finished: a crash does not make them disappear. It can be a simple table in PostgreSQL, or a dedicated tool (a [broker](#broker)).
 
 > **Analogy:** the order tickets hanging between the dining room and the kitchen of a restaurant.
 
+---
+
 <a id="broker"></a>
 
-#### Broker
+### Broker
 
 Software specialized in managing [job queues](#job-queue) or messages, such as Redis or RabbitMQ. It provides ready-made features (priorities, delays, [retries](#retry), monitoring), but it is one more [container](#container) and one more technology to master.
 
+---
+
 <a id="worker"></a>
 
-#### Worker
+### Worker
 
 A [process](#process) separate from the [API](#api), which does not answer users. It takes [jobs](#job) from the [queue](#job-queue) and runs them in the background. Several can be started to handle more work in parallel.
 
 > **Analogy:** the API is the waiter, who takes orders and comes straight back to the customers; the worker is the kitchen, which cooks the dishes at its own pace.
 
+---
+
 <a id="scheduler"></a>
 
-#### Scheduler
+### Scheduler
 
 A [process](#process) that triggers actions at specific times or at regular intervals. In AREA, it regularly drops [hook](#hook) checks into the [queue](#job-queue). It must be **unique**, otherwise each job would be scheduled several times.
 
@@ -219,141 +257,177 @@ A [process](#process) that triggers actions at specific times or at regular inte
 
 <a id="a4"></a>
 
-### A.4 AREA vocabulary
+## A.4 AREA vocabulary
 
 <a id="action"></a>
 
-#### Action
+### Action
 
 An event occurring in an external service that the product must detect: an email received, a file added, an issue created.
 
+---
+
 <a id="reaction"></a>
 
-#### REAction
+### REAction
 
 A task the product performs in an external service in response to an [Action](#action): sending a message, creating a file, updating a row.
 
+---
+
 <a id="workflow"></a>
 
-#### Workflow (AREA)
+### Workflow (AREA)
 
 A chain of nodes created by the user: a triggering [Action](#action), then one or more [REActions](#reaction), with an optional condition. An AREA is the simplest workflow: one Action linked to one REAction. A workflow is **data** stored in the [database](#database), not a program.
 
+---
+
 <a id="hook"></a>
 
-#### Hook
+### Hook
 
 The mechanism that **detects** that an [Action](#action) has happened and triggers the matching [workflow](#workflow), even when no [client](#client) is open. A hook works through [polling](#polling) or a [webhook](#webhook). It must avoid processing the same event more than once.
 
 > **Analogy:** a lookout who keeps watch and raises the alarm when something happens.
 
+---
+
 <a id="polling"></a>
 
-#### Polling
+### Polling
 
 One way to run a [hook](#hook): asking the external service **at regular intervals** whether something new happened ("any new emails since 2:02 pm?").
 
 > **Analogy:** checking your mailbox every hour.
 
+---
+
 <a id="webhook"></a>
 
-#### Webhook
+### Webhook
 
 The other way to run a [hook](#hook): the external service **notifies** the server by sending it a [request](#http-request) as soon as an event occurs. It is more responsive than [polling](#polling), but the server must be reachable from the internet, which a local server is not.
 
 > **Analogy:** the mail carrier ringing your doorbell when a parcel arrives.
 
+---
+
 <a id="connector"></a>
 
-#### Connector
+### Connector
 
 The code that lets the product work with an external service (Gmail, Discord, GitHub…). It describes the available [Actions](#action) and [REActions](#reaction) and their parameters, and contains the actual calls to the service's API.
 
 <a id="a5"></a>
 
-### A.5 Reliability and operations
+## A.5 Reliability and operations
 
 <a id="latency"></a>
 
-#### Latency
+### Latency
 
 The time between sending a [request](#http-request) and receiving the response. A function call inside the same program takes a few nanoseconds; a network call between two [containers](#container), a few milliseconds; a call to an external API such as Gmail, often several hundred milliseconds.
 
+---
+
 <a id="timeout"></a>
 
-#### Timeout
+### Timeout
 
 The maximum time you accept to wait for a response. Beyond it, you give up and treat the call as failed, instead of waiting forever.
 
+---
+
 <a id="spof"></a>
 
-#### Single point of failure (SPOF)
+### Single point of failure (SPOF)
 
 A part of the system whose failure stops the **whole** system. A good [architecture](#software-architecture) reduces their number.
 
 > **Analogy:** the only road leading to a village. If it is cut off, nobody gets through.
 
+---
+
 <a id="retry"></a>
 
-#### Retry
+### Retry
 
 Automatically trying again an operation that failed because of a temporary error, a limited number of times, usually with growing delays between attempts.
 
+---
+
 <a id="idempotency"></a>
 
-#### Idempotency
+### Idempotency
 
 The property of an operation that produces **the same result** whether it runs once or several times. It makes [retries](#retry) safe: you don't post the same message three times because you retried three times.
 
 > **Analogy:** pressing an elevator call button several times. The elevator only comes once.
 
+---
+
 <a id="dead-letter"></a>
 
-#### Dead letter
+### Dead letter
 
 A store holding the [jobs](#job) that still failed after all their [retries](#retry), so they can be inspected and replayed later instead of being lost.
 
 > **Analogy:** the post office's undeliverable mail department.
 
+---
+
 <a id="data-consistency"></a>
 
-#### Data consistency
+### Data consistency
 
 Keeping the data correct and compatible with itself. With a single [database](#database), [transactions](#transaction) guarantee it easily. With several databases, you have to synchronize them yourself, which is hard.
 
+---
+
 <a id="scalability"></a>
 
-#### Scalability
+### Scalability
 
 A system's ability to handle more work or more users by adding resources: a more powerful machine, or several [replicas](#replica) of the same [process](#process).
 
+---
+
 <a id="replica"></a>
 
-#### Replica
+### Replica
 
 An additional copy of a [process](#process) doing the same work as the original, to share the load or take over in case of failure.
 
+---
+
 <a id="logs"></a>
 
-#### Logs
+### Logs
 
 The journal of what a program does: requests received, errors, important events. It is the first thing to check when something goes wrong.
 
+---
+
 <a id="tracing"></a>
 
-#### Tracing
+### Tracing
 
 Following the full path of a single request across several [processes](#process) or services, thanks to a shared identifier. Essential when a request goes through several [microservices](#microservice).
 
+---
+
 <a id="observability"></a>
 
-#### Observability
+### Observability
 
 The ability to understand what is happening inside the system from the outside, through [logs](#logs), metrics (number of runs, failure rate, durations) and [tracing](#tracing).
 
+---
+
 <a id="deployment"></a>
 
-#### Deployment
+### Deployment
 
 Building and starting a version of the software in its environment. In AREA, it is done with [Docker Compose](#docker-compose).
 
@@ -377,12 +451,10 @@ A [monolith](#monolith) puts the whole backend in **a single program**, running 
 
 ```mermaid
 flowchart TB
-    W["Web (React)"] & M["Mobile (React Native)"] -->|HTTP| APP
-    subgraph APP["FastAPI application: a single process"]
-        direction TB
-        A1["Authentication · Services · AREA"]
-        A2["Hooks (background loop)"]
-        A3["Workflow execution · Connectors"]
+    W["Web client"] & M["Mobile client"] --> APP
+    subgraph APP["FastAPI application · single process"]
+        direction LR
+        A1["API module"] ~~~ A2["Hooks module"] ~~~ A3["Workflow engine"]
     end
     APP --> DB[("PostgreSQL")]
 ```
@@ -395,7 +467,8 @@ In practice, for AREA:
 
 It is the simplest architecture to get started with. Its weak point is that **everything shares the same process**: background work and user responses compete with each other, and a single failure stops everything.
 
-> [!WARNING]
+> **⚠️ Warning**
+>
 > FastAPI offers `BackgroundTasks`, which run after the response has been sent. They run in the same process as the API: they are lost if the API restarts, and never run if no request comes in. They therefore cannot run hooks.
 
 #### 1.C Pros and cons
@@ -417,7 +490,8 @@ It is the simplest architecture to get started with. Its weak point is that **ev
 
 ### 2. Modular monolith with workers
 
-> [!NOTE]
+> **ℹ️ Note**
+>
 > **Name of this architecture:** there is no single name. **Modular monolith** describes how the code is organized, and the **API + workers** model (also called **web + worker**) describes how it is split into processes. This architecture combines both.
 
 #### 2.A Definition
@@ -428,11 +502,12 @@ A **single codebase**, organized into [modules](#module) like a [modular monolit
 
 ```mermaid
 flowchart TB
-    W["Web (React)"] & M["Mobile (React Native)"] -->|HTTP| API["<b>FastAPI API</b><br/>answers clients, validates<br/>and stores AREAs"]
-    API --> DB[("<b>PostgreSQL</b><br/>data + job queue")]
-    S["<b>Scheduler (single)</b><br/>drops hook checks<br/>into the queue"] <--> DB
-    DB -->|workers pick up jobs| WK["<b>Worker(s) ×N</b><br/>run hooks and workflows"]
-    WK -->|calls| EXT["Gmail, Discord…"]
+    W["Web client"] & M["Mobile client"] --> API["FastAPI API"]
+    M ~~~ SCH["Scheduler ×1"]
+    API --> DB[("PostgreSQL")]
+    SCH -->|hook checks| DB
+    DB -->|jobs| WK["Workers ×N"]
+    WK --> EXT["External services"]
 ```
 
 **Role of each process:**
@@ -507,7 +582,7 @@ The backend is split into several [microservices](#microservice), each responsib
 
 ```mermaid
 flowchart TB
-    W["Web (React)"] & M["Mobile (React Native)"] --> GW["API Gateway"]
+    W["Web client"] & M["Mobile client"] --> GW["API Gateway"]
     GW --> AUTH["Auth service"] & SVC["Services service"] & WF["Workflows service"]
     AUTH --> DB1[("DB 1")]
     SVC --> DB2[("DB 2")]
@@ -607,7 +682,8 @@ They bring fine-grained isolation and service-by-service scaling, which are usef
 
 ### Recommendation
 
-> [!IMPORTANT]
+> **✅ Recommended architecture**
+>
 > **Modular monolith with workers**, with a [job queue](#job-queue) in PostgreSQL for the MVP.
 >
 > - The code is organized into [modules](#module) (authentication, services, workflows, hooks, connectors), shared by the API, the [scheduler](#scheduler) and the [workers](#worker).
