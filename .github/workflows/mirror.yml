@@ -25,7 +25,18 @@ jobs:
         run: echo "run_action=true" >> "$GITHUB_OUTPUT"
 
 
+  build:
+    uses: ./.github/workflows/build.yml
+
+  linter:
+    uses: ./.github/workflows/linter.yml
+
+  test:
+    uses: ./.github/workflows/test.yml
+
   push_to_mirror:
+    needs: [check_valid_repo, build, linter, test]
+    if: ${{ needs.check_valid_repo.outputs.run_action == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout

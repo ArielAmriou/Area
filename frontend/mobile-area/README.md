@@ -13,6 +13,7 @@ bun run android    # open on an Android emulator / device
 bun run ios        # open on an iOS simulator
 bun run web        # open in the browser
 bun run lint       # ESLint (expo lint)
+bun run test       # tests (Jest)
 bunx tsc --noEmit  # type check
 ```
 
