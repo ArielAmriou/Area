@@ -1,10 +1,27 @@
+---
+title: "Comparatif des architectures backend : projet AREA"
+description: "Définitions, présentation et comparaison du monolithe, du monolithe modulaire avec workers et des microservices pour le serveur d'application AREA."
+version: "1.2.0"
+date: "2026-12-04"
+authors: ["Leroy Antoine"]
+lang: "fr"
+tags: ["architecture", "monolithe", "monolithe-modulaire", "workers", "microservices", "AREA"]
+---
+
 # Comparatif des architectures backend : projet AREA
 
-> **Objet :** comparer trois architectures possibles pour le serveur d'application d'AREA, et expliquer les notions nécessaires pour les comprendre.
->
-> **Stack retenue :** FastAPI (backend), React (web), React Native (mobile), PostgreSQL (base de données).
+> [Read this document in English](COMPARISON_EN.md)
+
+| | |
+|---|---|
+| **Objet** | Comparer trois architectures possibles pour le serveur d'application d'AREA, et expliquer les notions nécessaires pour les comprendre |
+| **Stack retenue** | FastAPI (backend) · React (web) · React Native (mobile) · PostgreSQL (base de données) |
+| **Architectures comparées** | Monolithe · Monolithe modulaire avec workers · Microservices |
+| **Recommandation** | [Monolithe modulaire avec workers](#recommandation) |
 
 ---
+
+<a id="sommaire"></a>
 
 ## Sommaire
 
@@ -27,7 +44,9 @@
 
 ## A. Définitions et explications
 
-Chaque notion est expliquée simplement, souvent avec une image. Dans la suite du document, un mot souligné renvoie à sa définition ici.
+Chaque notion est expliquée simplement, souvent avec une image. Dans la suite du document, chaque terme en lien renvoie à sa définition ici.
+
+**Index alphabétique :** [Action](#action) · [API](#api) · [API Gateway](#api-gateway) · [Architecture logicielle](#architecture-logicielle) · [Base de données](#base-de-donnees) · [Broker](#broker) · [Client](#client) · [Cohérence des données](#coherence) · [Connecteur](#connecteur) · [Conteneur](#conteneur) · [Couplage](#couplage) · [Dead letter](#dead-letter) · [Déploiement](#deploiement) · [Docker Compose](#docker-compose) · [File de tâches (queue)](#file-de-taches) · [Hook](#hook) · [Idempotence](#idempotence) · [Latence](#latence) · [Logs](#logs) · [Microservice](#microservice) · [Module](#module) · [Monolithe](#monolithe) · [Monolithe modulaire](#monolithe-modulaire) · [Montée en charge (scalabilité)](#montee-en-charge) · [Observabilité](#observabilite) · [Point de défaillance unique (SPOF)](#spof) · [Polling](#polling) · [Processus](#processus) · [REAction](#reaction) · [Relance (retry)](#relance) · [Réplique](#replique) · [Requête HTTP](#requete-http) · [Scheduler (planificateur)](#scheduler) · [Serveur (backend)](#serveur) · [Synchrone et asynchrone](#synchrone-asynchrone) · [Tâche (job)](#tache) · [Timeout](#timeout) · [Traçage](#tracage) · [Transaction](#transaction) · [Webhook](#webhook) · [Worker](#worker) · [Workflow (AREA)](#workflow)
 
 <a id="a1"></a>
 
@@ -39,7 +58,7 @@ Chaque notion est expliquée simplement, souvent avec une image. Dans la suite d
 
 L'application avec laquelle l'utilisateur interagit : ici, le site web React et l'application mobile React Native. Un client n'a pas de logique métier : il affiche des données et envoie les actions de l'utilisateur au [serveur](#serveur).
 
-**En image :** le client, c'est la télécommande. Elle n'a pas d'intelligence propre, elle envoie des ordres à la télévision.
+> **En image :** le client, c'est la télécommande. Elle n'a pas d'intelligence propre, elle envoie des ordres à la télévision.
 
 <a id="serveur"></a>
 
@@ -53,7 +72,7 @@ Le programme qui contient la logique métier et les données. Il reçoit les dem
 
 Le « menu » que le [serveur](#serveur) propose aux [clients](#client) : la liste des opérations possibles (se connecter, créer une AREA, lister les services…) et la forme exacte des données à envoyer et à recevoir. Dans AREA, l'API est décrite par une spécification OpenAPI, qui sert de contrat entre le backend et les clients.
 
-**En image :** au restaurant, le menu dit ce que tu peux commander et sous quelle forme. Tu ne vas pas en cuisine, tu passes par le menu.
+> **En image :** au restaurant, le menu dit ce que tu peux commander et sous quelle forme. Tu ne vas pas en cuisine, tu passes par le menu.
 
 <a id="requete-http"></a>
 
@@ -67,7 +86,7 @@ Un message envoyé par un [client](#client) au [serveur](#serveur) pour utiliser
 
 Un programme en cours d'exécution. Le même code peut être lancé plusieurs fois, sous forme de plusieurs processus indépendants : si l'un plante, les autres continuent.
 
-**En image :** une recette est le code ; chaque cuisinier qui la prépare en même temps est un processus.
+> **En image :** une recette est le code ; chaque cuisinier qui la prépare en même temps est un processus.
 
 <a id="conteneur"></a>
 
@@ -93,7 +112,7 @@ Le programme qui stocke les données de façon durable : utilisateurs, AREA, tok
 
 Un groupe d'opérations sur la [base de données](#base-de-donnees) qui réussissent **toutes** ou échouent **toutes**. Il n'y a jamais d'état intermédiaire.
 
-**En image :** un virement bancaire. On ne débite pas un compte sans créditer l'autre : soit les deux se font, soit aucun.
+> **En image :** un virement bancaire. On ne débite pas un compte sans créditer l'autre : soit les deux se font, soit aucun.
 
 <a id="a2"></a>
 
@@ -109,9 +128,9 @@ La façon dont un logiciel est découpé en morceaux, et dont ces morceaux commu
 
 #### Monolithe
 
-Une application dont tout le backend forme **un seul programme** : un seul code, un seul [processus](#processus), un seul [déploiement](#deploiement). Toutes les parties s'appellent entre elles directement, comme de simples fonctions.
+Une application dont tout le backend forme **un seul programme** : un seul code et un seul [déploiement](#deploiement). Toutes ses parties s'exécutent ensemble, dans le même [processus](#processus) (ou dans plusieurs copies identiques de ce processus), et s'appellent directement, comme de simples fonctions.
 
-**En image :** un restaurant où une seule personne prend les commandes, cuisine et fait la vaisselle.
+> **En image :** un restaurant où une seule personne prend les commandes, cuisine et fait la vaisselle.
 
 <a id="module"></a>
 
@@ -119,7 +138,7 @@ Une application dont tout le backend forme **un seul programme** : un seul code,
 
 Une partie du code qui regroupe tout ce qui concerne un même sujet (l'authentification, les workflows, les connecteurs…) et qui n'expose aux autres parties qu'une interface claire. Le reste de son fonctionnement est caché.
 
-**En image :** un tiroir étiqueté. On sait ce qu'il contient sans devoir fouiller dedans.
+> **En image :** un tiroir étiqueté. On sait ce qu'il contient sans devoir fouiller dedans.
 
 <a id="monolithe-modulaire"></a>
 
@@ -133,7 +152,7 @@ Un [monolithe](#monolithe) dont le code est rangé en [modules](#module) bien s�
 
 Une petite application indépendante qui s'occupe d'**un seul domaine** (l'authentification, par exemple). Elle a son propre code, son propre [conteneur](#conteneur) et souvent sa propre [base de données](#base-de-donnees). Une architecture en microservices assemble plusieurs de ces applications, qui communiquent **par le réseau**.
 
-**En image :** une galerie marchande. Chaque boutique est indépendante, avec son personnel et son stock, et elles communiquent par téléphone.
+> **En image :** une galerie marchande. Chaque boutique est indépendante, avec son personnel et son stock, et elles communiquent par téléphone.
 
 <a id="couplage"></a>
 
@@ -147,7 +166,7 @@ Le degré de dépendance entre deux parties du logiciel. Un couplage **fort** si
 
 Dans une architecture en [microservices](#microservice), le point d'entrée unique qui reçoit toutes les [requêtes](#requete-http) des [clients](#client) et les redirige vers le bon service.
 
-**En image :** l'accueil de la galerie marchande, qui t'indique dans quelle boutique aller.
+> **En image :** l'accueil de la galerie marchande, qui t'indique dans quelle boutique aller.
 
 <a id="a3"></a>
 
@@ -160,7 +179,7 @@ Dans une architecture en [microservices](#microservice), le point d'entrée uniq
 - **Synchrone :** on fait la tâche **pendant** que le demandeur attend, et on lui répond quand c'est fini.
 - **Asynchrone :** on note la tâche, on répond tout de suite au demandeur (« c'est pris en compte »), et on fait le travail plus tard, en arrière-plan.
 
-**En image :** un appel téléphonique est synchrone (tu attends la réponse en ligne) ; un courrier est asynchrone (tu l'envoies et tu passes à autre chose).
+> **En image :** un appel téléphonique est synchrone (tu attends la réponse en ligne) ; un courrier est asynchrone (tu l'envoies et tu passes à autre chose).
 
 <a id="tache"></a>
 
@@ -174,7 +193,7 @@ Une unité de travail à exécuter en arrière-plan, décrite par des données :
 
 Une liste d'attente où l'on dépose des [tâches](#tache), et où des [workers](#worker) viennent les prendre dans l'ordre. Les tâches y restent tant qu'elles ne sont pas terminées : un crash ne les fait pas disparaître. Elle peut être une simple table dans PostgreSQL, ou un outil dédié (un [broker](#broker)).
 
-**En image :** les tickets de commande accrochés entre la salle et la cuisine d'un restaurant.
+> **En image :** les tickets de commande accrochés entre la salle et la cuisine d'un restaurant.
 
 <a id="broker"></a>
 
@@ -188,7 +207,7 @@ Un logiciel spécialisé dans la gestion des [files de tâches](#file-de-taches)
 
 Un [processus](#processus) séparé de l'[API](#api), qui ne répond pas aux utilisateurs. Il prend des [tâches](#tache) dans la [file](#file-de-taches) et les exécute en arrière-plan. On peut en lancer plusieurs pour traiter plus de travail en parallèle.
 
-**En image :** l'API est le serveur en salle, qui prend les commandes et revient tout de suite vers les clients ; le worker est la cuisine, qui prépare les plats à son rythme.
+> **En image :** l'API est le serveur en salle, qui prend les commandes et revient tout de suite vers les clients ; le worker est la cuisine, qui prépare les plats à son rythme.
 
 <a id="scheduler"></a>
 
@@ -196,7 +215,7 @@ Un [processus](#processus) séparé de l'[API](#api), qui ne répond pas aux uti
 
 Un [processus](#processus) qui déclenche des actions à des moments précis ou à intervalle régulier. Dans AREA, il dépose régulièrement dans la [file](#file-de-taches) les vérifications de [hooks](#hook) à faire. Il doit être **unique**, sinon chaque tâche serait programmée plusieurs fois.
 
-**En image :** un réveil, ou un agenda qui rappelle « il est l'heure de vérifier le courrier ».
+> **En image :** un réveil, ou un agenda qui rappelle « il est l'heure de vérifier le courrier ».
 
 <a id="a4"></a>
 
@@ -226,7 +245,7 @@ Une chaîne de nœuds créée par l'utilisateur : une [Action](#action) déclenc
 
 Le mécanisme qui **détecte** qu'une [Action](#action) s'est produite et déclenche le [workflow](#workflow) correspondant, même si aucun [client](#client) n'est ouvert. Un hook fonctionne par [polling](#polling) ou par [webhook](#webhook). Il doit éviter de traiter plusieurs fois le même événement.
 
-**En image :** un guetteur qui surveille et donne l'alerte quand quelque chose arrive.
+> **En image :** un guetteur qui surveille et donne l'alerte quand quelque chose arrive.
 
 <a id="polling"></a>
 
@@ -234,7 +253,7 @@ Le mécanisme qui **détecte** qu'une [Action](#action) s'est produite et décle
 
 Une façon de faire fonctionner un [hook](#hook) : interroger le service externe **à intervalle régulier** pour demander s'il y a du nouveau (« as-tu de nouveaux mails depuis 14 h 02 ? »).
 
-**En image :** aller vérifier sa boîte aux lettres toutes les heures.
+> **En image :** aller vérifier sa boîte aux lettres toutes les heures.
 
 <a id="webhook"></a>
 
@@ -242,7 +261,7 @@ Une façon de faire fonctionner un [hook](#hook) : interroger le service externe
 
 L'autre façon de faire fonctionner un [hook](#hook) : c'est le service externe qui **prévient** le serveur en lui envoyant une [requête](#requete-http) dès qu'un événement se produit. Plus réactif que le [polling](#polling), mais le serveur doit être joignable depuis internet, ce qui n'est pas le cas d'un serveur local.
 
-**En image :** le facteur qui sonne à la porte quand il y a un colis.
+> **En image :** le facteur qui sonne à la porte quand il y a un colis.
 
 <a id="connecteur"></a>
 
@@ -272,7 +291,7 @@ Le temps maximum qu'on accepte d'attendre une réponse. Au-delà, on abandonne e
 
 Une partie du système dont la panne arrête **tout** le système. Une bonne [architecture](#architecture-logicielle) en réduit le nombre.
 
-**En image :** la seule route qui mène à un village. Si elle est coupée, plus personne ne passe.
+> **En image :** la seule route qui mène à un village. Si elle est coupée, plus personne ne passe.
 
 <a id="relance"></a>
 
@@ -286,7 +305,7 @@ Réessayer automatiquement une opération qui a échoué à cause d'une erreur p
 
 La propriété d'une opération qui produit **le même résultat**, qu'on l'exécute une fois ou plusieurs fois. Elle rend les [relances](#relance) sans danger : on ne poste pas trois fois le même message parce qu'on a réessayé trois fois.
 
-**En image :** appuyer plusieurs fois sur le bouton d'appel d'un ascenseur. L'ascenseur ne vient qu'une fois.
+> **En image :** appuyer plusieurs fois sur le bouton d'appel d'un ascenseur. L'ascenseur ne vient qu'une fois.
 
 <a id="dead-letter"></a>
 
@@ -294,7 +313,7 @@ La propriété d'une opération qui produit **le même résultat**, qu'on l'exé
 
 Un stockage où l'on range les [tâches](#tache) qui ont échoué même après toutes leurs [relances](#relance), pour pouvoir les inspecter et les rejouer plus tard au lieu de les perdre.
 
-**En image :** le service des lettres non distribuées de la Poste.
+> **En image :** le service des lettres non distribuées de la Poste.
 
 <a id="coherence"></a>
 
@@ -338,6 +357,8 @@ La capacité à comprendre ce qui se passe dans le système depuis l'extérieur,
 
 L'action de construire et de lancer une version du logiciel dans son environnement. Dans AREA, il se fait avec [Docker Compose](#docker-compose).
 
+[↑ Retour au sommaire](#sommaire)
+
 ---
 
 <a id="partie-b"></a>
@@ -354,24 +375,16 @@ Un [monolithe](#monolithe) regroupe tout le backend dans **un seul programme**, 
 
 #### 1.B Explication
 
-```
-        Web (React)          Mobile (React Native)
-              │                       │
-              └───────────┬───────────┘
-                          │ HTTP
-                          ▼
-     ┌────────────────────────────────────────┐
-     │          Application FastAPI           │
-     │                                        │
-     │  Authentification · Services · AREA    │
-     │  Hooks (boucle en arrière-plan)        │
-     │  Exécution des workflows · Connecteurs │
-     └───────────────────┬────────────────────┘
-                         │
-                         ▼
-                  ┌─────────────┐
-                  │ PostgreSQL  │
-                  └─────────────┘
+```mermaid
+flowchart TB
+    W["Web (React)"] & M["Mobile (React Native)"] -->|HTTP| APP
+    subgraph APP["Application FastAPI : un seul processus"]
+        direction TB
+        A1["Authentification · Services · AREA"]
+        A2["Hooks (boucle en arrière-plan)"]
+        A3["Exécution des workflows · Connecteurs"]
+    end
+    APP --> DB[("PostgreSQL")]
 ```
 
 Concrètement, dans AREA :
@@ -382,17 +395,21 @@ Concrètement, dans AREA :
 
 C'est l'architecture la plus simple à démarrer. Son point faible est que **tout partage le même processus** : le travail de fond et les réponses aux utilisateurs se font concurrence, et une panne arrête tout.
 
-> **Attention :** FastAPI propose des `BackgroundTasks`, qui s'exécutent après l'envoi de la réponse. Elles tournent dans le même processus que l'API : elles sont perdues si l'API redémarre, et ne s'exécutent jamais si aucune requête n'arrive. Elles ne peuvent donc pas faire tourner des hooks.
+> [!WARNING]
+> FastAPI propose des `BackgroundTasks`, qui s'exécutent après l'envoi de la réponse. Elles tournent dans le même processus que l'API : elles sont perdues si l'API redémarre, et ne s'exécutent jamais si aucune requête n'arrive. Elles ne peuvent donc pas faire tourner des hooks.
 
 #### 1.C Avantages et inconvénients
 
 | Avantages | Inconvénients |
 |---|---|
 | Très simple à mettre en place et à comprendre | Le [processus](#processus) unique est un [point de défaillance unique](#spof) : un crash coupe l'API **et** les hooks |
-| Un seul [conteneur](#conteneur) applicatif à lancer | Le travail en cours est perdu en cas de crash : il n'y a pas de [file de tâches](#file-de-taches) |
-| Appels internes instantanés, aucune [latence](#latence) réseau | Un service externe lent peut ralentir les réponses aux utilisateurs |
-| Une seule [base](#base-de-donnees), [cohérence](#coherence) garantie par les [transactions](#transaction) | La [montée en charge](#montee-en-charge) pose problème : avec deux [répliques](#replique), chaque hook tourne en double |
+| Un seul [conteneur](#conteneur) applicatif à lancer | Le travail en cours est perdu en cas de crash, sauf à le persister en base, ce qui revient à construire une [file de tâches](#file-de-taches) et rapproche de l'option 2 |
+| Appels internes instantanés, aucune [latence](#latence) réseau | Un service externe lent peut ralentir les réponses aux utilisateurs si le code utilise des appels bloquants, ou si le travail de fond sature le processus. Le mode asynchrone de FastAPI limite ce risque sans le supprimer |
+| Une seule [base](#base-de-donnees), [cohérence](#coherence) garantie par les [transactions](#transaction) | La [montée en charge](#montee-en-charge) pose problème : avec deux [répliques](#replique), chaque hook tourne en double, sauf à ajouter un verrou en base pour qu'une seule réplique s'en charge |
 | Débogage facile : un seul programme, des [logs](#logs) au même endroit | Le code tend à devenir désordonné sans règle de découpage, avec un [couplage](#couplage) fort |
+| Aucune technologie ni notion nouvelle au-delà de FastAPI et PostgreSQL | Tout est redéployé à chaque modification, même mineure |
+
+[↑ Retour au sommaire](#sommaire)
 
 ---
 
@@ -400,6 +417,7 @@ C'est l'architecture la plus simple à démarrer. Son point faible est que **tou
 
 ### 2. Monolithe modulaire avec workers
 
+> [!NOTE]
 > **Nom de l'architecture :** il n'existe pas de nom unique. On parle de **monolithe modulaire** pour l'organisation du code, et de modèle **API + workers** (aussi appelé **web + worker**) pour le découpage en processus. Cette architecture combine les deux.
 
 #### 2.A Définition
@@ -408,27 +426,13 @@ Un **seul code**, organisé en [modules](#module) comme un [monolithe modulaire]
 
 #### 2.B Explication
 
-```
-        Web (React)          Mobile (React Native)
-              │                       │
-              └───────────┬───────────┘
-                          │ HTTP
-                          ▼
-                 ┌─────────────────┐
-                 │   API FastAPI   │  répond aux clients, valide
-                 └────────┬────────┘  et enregistre les AREA
-                          │
-                          ▼
-                 ┌─────────────────┐       ┌─────────────────┐
-                 │   PostgreSQL    │◄─────►│    Scheduler    │  dépose les vérifications
-                 │ données + file  │       │    (unique)     │  de hooks dans la file
-                 │   de tâches     │       └─────────────────┘
-                 └────────┬────────┘
-                          │ les workers prennent les tâches
-                          ▼
-                 ┌─────────────────┐
-                 │   Worker(s) ×N  │  exécutent les hooks et les workflows,
-                 └─────────────────┘  appellent Gmail, Discord…
+```mermaid
+flowchart TB
+    W["Web (React)"] & M["Mobile (React Native)"] -->|HTTP| API["<b>API FastAPI</b><br/>répond aux clients, valide<br/>et enregistre les AREA"]
+    API --> DB[("<b>PostgreSQL</b><br/>données + file de tâches")]
+    S["<b>Scheduler (unique)</b><br/>dépose les vérifications<br/>de hooks dans la file"] <--> DB
+    DB -->|les workers prennent les tâches| WK["<b>Worker(s) ×N</b><br/>exécutent les hooks et les workflows"]
+    WK -->|appels| EXT["Gmail, Discord…"]
 ```
 
 **Le rôle de chaque processus :**
@@ -456,7 +460,7 @@ Un **seul code**, organisé en [modules](#module) comme un [monolithe modulaire]
 
 **Un seul code, plusieurs points d'entrée.** Les [modules](#module) sont partagés par tous les processus ; seul le point de démarrage change :
 
-```
+```text
 backend/
 ├── app/
 │   ├── modules/
@@ -478,12 +482,16 @@ Dans [Docker Compose](#docker-compose), l'API, le scheduler et les workers sont 
 | Avantages | Inconvénients |
 |---|---|
 | Les [hooks](#hook) tournent en continu, indépendamment de l'API, même sans [client](#client) ouvert | Plus de pièces qu'un [monolithe](#monolithe) simple : trois [processus](#processus) et une [file de tâches](#file-de-taches) à concevoir |
-| Un service externe lent n'occupe que les [workers](#worker) : l'API reste réactive | Le [scheduler](#scheduler) doit rester unique, ce qui demande d'y faire attention au [déploiement](#deploiement) |
-| Un worker qui plante ne coupe pas l'API, et ses [tâches](#tache) restent dans la file | Les erreurs survenues dans les workers ne sont pas visibles par l'utilisateur sans historique d'exécution |
-| [Montée en charge](#montee-en-charge) simple : on ajoute des workers par configuration | Le travail [asynchrone](#synchrone-asynchrone) est un peu plus difficile à tester et à déboguer que du code synchrone |
-| Une seule [base](#base-de-donnees) : la [cohérence](#coherence) reste simple | |
-| Un seul code organisé en [modules](#module) : [couplage](#couplage) maîtrisé, facile à comprendre pour toute l'équipe | |
-| Prépare directement les features ENG-ASYNC, ENG-RETRY ([relances](#relance) et [dead letter](#dead-letter)) et SYS-OBS du catalogue | |
+| Un service externe lent n'occupe que les [workers](#worker) : l'API reste réactive | Si tous les workers attendent un service externe lent, les autres workflows prennent du retard : il faut des [timeouts](#timeout) et assez de workers |
+| Un worker qui plante ne coupe pas l'API, et ses [tâches](#tache) restent dans la file | Une tâche interrompue par un crash est reprise, et peut donc être exécutée deux fois : les REActions doivent être [idempotentes](#idempotence) |
+| [Montée en charge](#montee-en-charge) simple : on ajoute des workers par configuration | Le [scheduler](#scheduler) doit rester unique, et il est un [point de défaillance unique](#spof) pour le travail de fond : s'il s'arrête, plus aucun hook n'est programmé, même si l'API fonctionne |
+| Une seule [base](#base-de-donnees) : la [cohérence](#coherence) reste simple | PostgreSQL devient le point central : il porte les données et la file. S'il tombe, tout s'arrête, et la file lui ajoute de la charge (interrogation régulière par les workers) |
+| Un seul code organisé en [modules](#module) : [couplage](#couplage) maîtrisé, facile à comprendre pour toute l'équipe | Les frontières entre modules ne sont pas imposées par le langage : sans règles vérifiées, le code dérive vers un couplage fort |
+| Prépare directement les features ENG-ASYNC, ENG-RETRY ([relances](#relance) et [dead letter](#dead-letter)) et SYS-OBS du catalogue | L'API, le scheduler et les workers partagent la même image : une modification d'un module impose de les redéployer ensemble |
+|  | Les erreurs survenues dans les workers ne sont pas visibles par l'utilisateur sans historique d'exécution |
+|  | Le travail [asynchrone](#synchrone-asynchrone) est un peu plus difficile à tester et à déboguer que du code synchrone |
+
+[↑ Retour au sommaire](#sommaire)
 
 ---
 
@@ -497,29 +505,15 @@ Le backend est découpé en plusieurs [microservices](#microservice), chacun res
 
 #### 3.B Explication
 
-```
-        Web (React)          Mobile (React Native)
-              │                       │
-              └───────────┬───────────┘
-                          ▼
-                  ┌───────────────┐
-                  │  API Gateway  │
-                  └───────┬───────┘
-        ┌─────────────────┼──────────────────┐
-        ▼                 ▼                  ▼
- ┌─────────────┐   ┌─────────────┐    ┌─────────────┐
- │   Service   │   │   Service   │    │   Service   │
- │    Auth     │   │  Services   │    │  Workflows  │
- └──────┬──────┘   └──────┬──────┘    └──────┬──────┘
-        ▼                 ▼                  ▼
-    [ Base 1 ]        [ Base 2 ]         [ Base 3 ]
-                                             │
-                        ┌────────────────────┘
-                        ▼ messages
-                 ┌─────────────┐      ┌─────────────┐
-                 │   Broker    │─────►│   Service   │
-                 │   (Redis)   │      │    Hooks    │
-                 └─────────────┘      └─────────────┘
+```mermaid
+flowchart TB
+    W["Web (React)"] & M["Mobile (React Native)"] --> GW["API Gateway"]
+    GW --> AUTH["Service Auth"] & SVC["Service Services"] & WF["Service Workflows"]
+    AUTH --> DB1[("Base 1")]
+    SVC --> DB2[("Base 2")]
+    WF --> DB3[("Base 3")]
+    WF -->|messages| BR["Broker (Redis)"]
+    BR --> HK["Service Hooks"]
 ```
 
 Concrètement, dans AREA :
@@ -540,8 +534,10 @@ Chaque appel entre services ajoute de la [latence](#latence) et un risque d'éch
 | Chaque service peut évoluer et être [déployé](#deploiement) séparément | [Cohérence des données](#coherence) difficile entre plusieurs bases, sans [transaction](#transaction) commune |
 | Adapté aux grandes organisations où chaque équipe possède un service | Débogage difficile : il faut un [traçage](#tracage) entre services et une [observabilité](#observabilite) avancée |
 | Possibilité d'utiliser une technologie différente par service | Beaucoup de [conteneurs](#conteneur) à configurer, sécuriser et lancer |
-| | Courbe d'apprentissage élevée pour une équipe qui n'en a jamais fait |
+| Forte valeur d'apprentissage : compétences recherchées (conteneurs, messagerie, traçage) | Courbe d'apprentissage élevée pour une équipe qui n'en a jamais fait |
 | | Découper trop tôt fige des frontières entre services qui seront coûteuses à changer |
+
+[↑ Retour au sommaire](#sommaire)
 
 ---
 
@@ -551,27 +547,37 @@ Chaque appel entre services ajoute de la [latence](#latence) et un risque d'éch
 
 Évaluation dans le contexte d'AREA : une équipe étudiante, quelques semaines de développement, un MVP à quatre semaines, et quelques utilisateurs pendant les démonstrations.
 
+**Légende :** ✅ favorable, sans réserve · ⚠️ mitigé ou sous condition · ❌ défavorable. Chaque icône résume le texte de sa case.
+
 | Critère | Monolithe | Monolithe modulaire + workers | Microservices |
 |---|---|---|---|
-| **Complexité de mise en place** | Très faible | Faible à moyenne | Élevée |
-| **Courbe d'apprentissage pour l'équipe** | Faible | Faible : seuls le [worker](#worker) et la [file](#file-de-taches) sont nouveaux | Élevée |
-| **Temps pour atteindre le MVP** | Court | Court à moyen | Long |
-| **[Hooks](#hook) sans client ouvert** | Possible, mais fragile (dans le processus de l'API) | Natif ([scheduler](#scheduler) + workers) | Natif (service dédié) |
-| **Isolation d'un service externe lent** | Non : il peut ralentir l'API | Oui : seuls les workers attendent | Oui |
-| **Résistance aux pannes** | Faible : [point de défaillance unique](#spof) | Bonne : un worker qui plante ne coupe pas l'API | Bonne en théorie, mais beaucoup de nouveaux cas d'échec réseau |
-| **Perte de travail en cas de crash** | Oui | Non : les [tâches](#tache) restent dans la file | Non, si la messagerie est bien configurée |
-| **[Montée en charge](#montee-en-charge)** | Limitée : hooks en double avec plusieurs [répliques](#replique) | Simple : ajout de workers par configuration | Fine, service par service |
-| **Performance d'une requête ([latence](#latence))** | Excellente | Excellente | Plus élevée (appels réseau entre services) |
-| **[Cohérence des données](#coherence)** | Simple : une base | Simple : une base | Difficile : plusieurs bases |
-| **Débogage** | Très simple | Simple | Difficile : [traçage](#tracage) nécessaire |
-| **Tests automatisés** | Simples | Simples, un peu plus d'effort pour le code asynchrone | Complexes : tests entre services |
-| **Nombre de [conteneurs](#conteneur) applicatifs** | 1 | 3 (API, scheduler, workers), une seule image | Un par service, plus la gateway et le broker |
-| **Ajout d'un [connecteur](#connecteur)** | Simple | Simple : un seul [module](#module) à toucher | Peut toucher plusieurs services |
-| **Travail en parallèle dans l'équipe** | Possible, risque de conflits sans organisation | Bon : un [module](#module) par membre | Très bon, mais au prix de contrats entre services |
-| **Surface d'attaque (sécurité)** | Réduite | Réduite | Plus grande : communications internes à sécuriser |
-| **[Observabilité](#observabilite)** | Simple | Simple : [logs](#logs) par processus, une seule base d'historique | Exige des outils dédiés |
-| **Évolution future** | Refonte nécessaire pour séparer le travail de fond | Peut être découpé plus tard si besoin, grâce aux [modules](#module) | Déjà découpé, frontières coûteuses à modifier |
-| **Features du catalogue facilitées** | Aucune en particulier | ENG-ASYNC, ENG-RETRY, ENG-EXT, SYS-OBS | SYS-K8S, avec beaucoup plus d'effort |
+| **Complexité de mise en place** | ✅ Très faible | ⚠️ Faible à moyenne | ❌ Élevée |
+| **Courbe d'apprentissage pour l'équipe** | ✅ Faible | ✅ Faible : seuls le [worker](#worker) et la [file](#file-de-taches) sont nouveaux | ❌ Élevée |
+| **Temps pour atteindre le MVP** | ✅ Court | ⚠️ Court à moyen | ❌ Long |
+| **[Hooks](#hook) sans client ouvert** | ⚠️ Possible, mais fragile (dans le processus de l'API) | ✅ Natif ([scheduler](#scheduler) + workers) | ✅ Natif (service dédié) |
+| **Isolation de l'API face à un service externe lent** | ⚠️ Partielle : l'asynchrone de FastAPI aide, mais un appel bloquant ou un pic de travail de fond ralentit l'API | ✅ Oui : seuls les workers attendent | ✅ Oui |
+| **Saturation du travail de fond** | ❌ Partagée avec l'API | ⚠️ Des workers tous occupés retardent les autres workflows : ajouter des workers et des [timeouts](#timeout) | ⚠️ Même risque à l'intérieur du service concerné |
+| **Résistance aux pannes** | ❌ Faible : [point de défaillance unique](#spof) | ⚠️ Bonne pour l'API, mais la base et le scheduler restent des points de défaillance uniques | ⚠️ Bonne en théorie, mais beaucoup de nouveaux cas d'échec réseau |
+| **Perte de travail en cas de crash** | ❌ Oui, sauf à persister le travail en base | ✅ Non : les [tâches](#tache) restent dans la file | ⚠️ Non, si la messagerie est bien configurée |
+| **Exécution en double après un crash** | ✅ Non avec une seule instance : le travail est perdu, pas rejoué | ⚠️ Possible : une tâche interrompue est reprise, les REActions doivent être [idempotentes](#idempotence) | ⚠️ Possible : même contrainte, à chaque échange entre services |
+| **[Montée en charge](#montee-en-charge)** | ⚠️ Limitée : hooks en double avec plusieurs [répliques](#replique), sauf verrou en base | ✅ Simple : ajout de workers par configuration | ✅ Fine, service par service |
+| **Performance d'une requête ([latence](#latence))** | ✅ Excellente | ✅ Excellente | ⚠️ Plus élevée (appels réseau entre services) |
+| **[Cohérence des données](#coherence)** | ✅ Simple : une base | ✅ Simple : une base | ❌ Difficile : plusieurs bases |
+| **Débogage** | ✅ Très simple | ✅ Simple | ❌ Difficile : [traçage](#tracage) nécessaire |
+| **Tests automatisés** | ✅ Simples | ⚠️ Simples, un peu plus d'effort pour le code asynchrone | ❌ Complexes : tests entre services |
+| **Nombre de [conteneurs](#conteneur) applicatifs** | ✅ 1 | ⚠️ 3 (API, scheduler, workers), une seule image | ❌ Un par service, plus la gateway et le broker |
+| **Déploiement indépendant de chaque partie** | ❌ Non : tout est redéployé ensemble | ⚠️ Partiel : les processus redémarrent séparément, mais partagent le même code et la même version | ✅ Oui : chaque service a son propre cycle de [déploiement](#deploiement) |
+| **Isolation d'un bug entre domaines** | ❌ Non : un bug peut arrêter tout le backend | ⚠️ Partielle : un bug dans un [connecteur](#connecteur) peut faire planter un worker et retarder tous les workflows, mais pas l'API | ✅ Oui : le bug reste confiné à son service |
+| **Liberté technologique** | ❌ Un seul langage et un seul framework | ❌ Un seul langage et un seul framework | ✅ Technologie choisie service par service |
+| **Ajout d'un [connecteur](#connecteur)** | ✅ Simple | ✅ Simple : un seul [module](#module) à toucher | ⚠️ Peut toucher plusieurs services |
+| **Travail en parallèle dans l'équipe** | ⚠️ Possible, risque de conflits sans organisation | ✅ Bon : un [module](#module) par membre | ⚠️ Très bon, mais au prix de contrats entre services |
+| **Surface d'attaque (sécurité)** | ✅ Réduite | ✅ Réduite | ⚠️ Plus grande : communications internes à sécuriser |
+| **[Observabilité](#observabilite)** | ✅ Simple | ✅ Simple : [logs](#logs) par processus, une seule base d'historique | ⚠️ Exige des outils dédiés |
+| **Évolution future** | ⚠️ Extraire le travail de fond demande une refonte, plus ou moins lourde selon l'organisation du code | ✅ Peut être découpé plus tard si besoin, grâce aux [modules](#module) | ⚠️ Déjà découpé, frontières coûteuses à modifier |
+| **Valeur d'apprentissage** | ⚠️ Faible : peu de notions nouvelles | ✅ Bonne : files de tâches, travail asynchrone, idempotence | ✅ Élevée : conteneurs, messagerie, traçage, cohérence distribuée |
+| **Features du catalogue facilitées** | ⚠️ Aucune en particulier | ✅ ENG-ASYNC, ENG-RETRY, ENG-EXT, SYS-OBS | ⚠️ SYS-K8S, avec beaucoup plus d'effort |
+
+[↑ Retour au sommaire](#sommaire)
 
 ---
 
@@ -581,26 +587,36 @@ Chaque appel entre services ajoute de la [latence](#latence) et un risque d'éch
 
 ### Le monolithe : simple, mais trop fragile pour AREA
 
-C'est la solution la plus rapide à démarrer : un seul programme, une seule base, aucun réseau interne. Mais AREA repose sur des [hooks](#hook) qui doivent tourner en permanence et sur des appels à des services externes parfois lents. Dans un monolithe, ce travail de fond partage le processus de l'API : il peut la ralentir, une panne arrête tout, et le travail en cours est perdu.
+C'est la solution la plus rapide à démarrer : un seul programme, une seule base, aucun réseau interne. Mais AREA repose sur des [hooks](#hook) qui doivent tourner en permanence et sur des appels à des services externes parfois lents. Dans un monolithe, ce travail de fond partage le processus de l'API : il peut la ralentir, une panne arrête tout, et le travail en cours est perdu. Le mode asynchrone de FastAPI atténue le premier point, pas les deux autres.
 
-**En une phrase :** idéal pour un prototype, insuffisant pour un produit qui doit tourner tout seul.
+> **En une phrase :** le plus simple et suffisant pour un prototype, mais fragile pour un produit qui doit tourner tout seul.
 
 ### Le monolithe modulaire avec workers : le bon équilibre pour AREA
 
-Il garde la simplicité du monolithe (un seul code, une seule base, des [transactions](#transaction) simples) tout en séparant le travail de fond dans des [workers](#worker). L'API reste réactive, les hooks tournent sans client ouvert, un crash ne fait pas perdre de travail, et on ajoute de la capacité par simple configuration. Les seules nouveautés à maîtriser sont la [file de tâches](#file-de-taches) et le [scheduler](#scheduler).
+Il garde la simplicité du monolithe (un seul code, une seule base, des [transactions](#transaction) simples) tout en séparant le travail de fond dans des [workers](#worker). L'API reste réactive, les hooks tournent sans client ouvert, un crash ne fait pas perdre de travail, et on ajoute de la capacité par simple configuration. En contrepartie, il faut maîtriser la [file de tâches](#file-de-taches) et le [scheduler](#scheduler), rendre les REActions [idempotentes](#idempotence) puisqu'une tâche interrompue peut être rejouée, et accepter que PostgreSQL et le scheduler restent des points uniques. Il ne permet pas non plus de déployer ni de faire évoluer les parties indépendamment.
 
-**En une phrase :** la robustesse dont AREA a besoin, sans la complexité des microservices.
+> **En une phrase :** le meilleur compromis pour AREA, à condition d'en assumer les contraintes : idempotence, surveillance de la file et discipline entre modules.
 
 ### Les microservices : puissants, mais surdimensionnés pour ce projet
 
-Ils apportent une isolation fine et une montée en charge service par service, utiles dans les grandes organisations. Pour AREA, ils ajouteraient des problèmes difficiles (appels réseau qui échouent, cohérence entre plusieurs bases, traçage entre services, nombreux conteneurs) sans bénéfice mesurable à l'échelle du projet, et avec un risque fort sur les délais.
+Ils apportent une isolation fine et une montée en charge service par service, utiles dans les grandes organisations. Pour AREA, ils ajouteraient des problèmes difficiles (appels réseau qui échouent, cohérence entre plusieurs bases, traçage entre services, nombreux conteneurs) sans bénéfice mesurable à l'échelle du projet, et avec un risque fort sur les délais. Leur principal intérêt pour l'équipe serait pédagogique : ce sont des compétences recherchées.
 
-**En une phrase :** une solution aux problèmes des grandes entreprises, pas à ceux d'AREA.
+> **En une phrase :** une solution aux problèmes des grandes entreprises, pas à ceux d'AREA.
+
+<a id="recommandation"></a>
 
 ### Recommandation
 
-**Monolithe modulaire avec workers**, avec une [file de tâches](#file-de-taches) dans PostgreSQL pour le MVP.
+> [!IMPORTANT]
+> **Monolithe modulaire avec workers**, avec une [file de tâches](#file-de-taches) dans PostgreSQL pour le MVP.
+>
+> - Le code est organisé en [modules](#module) (authentification, services, workflows, hooks, connecteurs), partagés par l'API, le [scheduler](#scheduler) et les [workers](#worker).
+> - La file dans PostgreSQL évite une technologie supplémentaire au démarrage.
+> - **Coûts acceptés :** trois processus à lancer et surveiller, des REActions idempotentes, une base PostgreSQL qui porte à la fois les données et la file, et un scheduler unique à redémarrer automatiquement en cas d'arrêt.
+> - Si le besoin apparaît, par exemple avec la feature ENG-ASYNC, la file pourra passer à un [broker](#broker) dédié. Ce changement sera documenté comme une révision de décision, avec sa raison et ses conséquences.
 
-- Le code est organisé en [modules](#module) (authentification, services, workflows, hooks, connecteurs), partagés par l'API, le [scheduler](#scheduler) et les [workers](#worker).
-- La file dans PostgreSQL évite une technologie supplémentaire au démarrage.
-- Si le besoin apparaît, par exemple avec la feature ENG-ASYNC, la file pourra passer à un [broker](#broker) dédié. Ce changement sera documenté comme une révision de décision, avec sa raison et ses conséquences.
+[↑ Retour au sommaire](#sommaire)
+
+---
+
+*Dernière mise à jour : 2026-12-04 · Version 1.2.0*
