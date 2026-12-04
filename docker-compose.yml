@@ -1,0 +1,93 @@
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: postgres-area
+    networks:
+      - areanet
+    env_file:
+      - .env
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+
+  backend:
+    image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
+    container_name: backend-area
+    depends_on:
+      - db
+    networks:
+      - areanet
+    env_file:
+      - .env
+    environment:
+      # Keep the container's virtual environment outside the mounted folder
+      # (https://docs.astral.sh/uv/reference/environment/#uv_project_environment)
+      UV_PROJECT_ENVIRONMENT: /opt/venv
+      # Don't write root-owned __pycache__ folders into the mounted folder
+      PYTHONDONTWRITEBYTECODE: 1
+    volumes:
+      - ./backend/:/apps/backend
+    ports:
+      - "8000:8000"
+    command:
+      - /bin/bash
+      - -c
+      - |
+        cd /apps/backend/
+        uv sync --frozen
+        uv run fastapi dev --host 0.0.0.0 --port 8000
+
+  web:
+    image: oven/bun:1
+    container_name: web-area
+    depends_on:
+      - backend
+    networks:
+      - areanet
+    volumes:
+      - ./frontend/web-area/:/apps/web
+      - /apps/web/node_modules/
+    ports:
+      - "5173:5173"
+    command:
+      - /bin/bash
+      - -c
+      - |
+        cd /apps/web/
+        bun install --frozen-lockfile
+        bun run dev --host 0.0.0.0 --port 5173
+
+  mobile:
+    image: oven/bun:1
+    container_name: mobile-area
+    depends_on:
+      - backend
+    networks:
+      - areanet
+    env_file:
+      - .env
+    tty: true
+    volumes:
+      - ./frontend/mobile-area/:/apps/mobile
+      - /apps/mobile/node_modules/
+    ports:
+      - "8081:8081"
+    command:
+      - /bin/bash
+      - -c
+      - |
+        cd /apps/mobile/
+        # Expo writes files into the mounted folder (.expo/, expo-env.d.ts):
+        # run as the folder's owner so they don't end up owned by root.
+        OWNER="$$(stat -c %u .)"
+        GROUP="$$(stat -c %g .)"
+        chown "$$OWNER:$$GROUP" node_modules
+        exec setpriv --reuid="$$OWNER" --regid="$$GROUP" --clear-groups \
+          env HOME=/tmp bash -c 'bun install --frozen-lockfile && bunx expo start --port 8081'
+
+volumes:
+  postgres:
+
+networks:
+  areanet:
