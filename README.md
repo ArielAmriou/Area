@@ -26,7 +26,9 @@ Then open `.env` and fill it in:
 | Variable | What to put |
 | -------- | ----------- |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_HOST`, `POSTGRES_PORT` | Database credentials. Change at least the password. |
-| `BACKEND_PORT`, `WEB_PORT`, `MOBILE_PORT` | Ports of the backend (default `8000`), the web client (`5173`) and the Expo dev server (`8081`). Change one if it is already taken on your machine. || `REACT_NATIVE_PACKAGER_HOSTNAME` | The LAN IP of your computer, so your phone can reach the mobile dev server. Find it with `ip -4 route get 1.1.1.1 \| grep -oP 'src \K[\d.]+'` (Linux) or `ipconfig getifaddr en0` (macOS). |
+| `BACKEND_PORT`, `WEB_PORT`, `MOBILE_PORT` | Ports of the backend (default `8000`), the web client (`5173`) and the Expo dev server (`8081`). Change one if it is already taken on your machine. |
+| `CORS_ORIGINS` | Browser origins allowed to call the backend, comma-separated (default `http://localhost:5173,http://localhost:8081`: the web client and Expo web). If you change `WEB_PORT` or `MOBILE_PORT`, update it too. To open the web client from another device, add `http://<your LAN IP>:<WEB_PORT>`. The native mobile app is not a browser and does not need to be listed. |
+| `REACT_NATIVE_PACKAGER_HOSTNAME` | The LAN IP of your computer, so your phone can reach the mobile dev server. Find it with `ip -4 route get 1.1.1.1 \| grep -oP 'src \K[\d.]+'` (Linux) or `ipconfig getifaddr en0` (macOS). |
 | `EXPO_TOKEN` (optional) | Only if you are signed in to the Expo Go app on your phone: create a token on [expo.dev](https://expo.dev) > Account settings > Access tokens, and uncomment the line. |
 
 `.env` is ignored by Git: never commit it.
