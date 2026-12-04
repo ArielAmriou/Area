@@ -25,7 +25,7 @@ Then open `.env` and fill it in:
 
 | Variable | What to put |
 | -------- | ----------- |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Database credentials. Change at least the password. |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_HOST`, `POSTGRES_PORT` | Database credentials. Change at least the password. |
 | `REACT_NATIVE_PACKAGER_HOSTNAME` | The LAN IP of your computer, so your phone can reach the mobile dev server. Find it with `ip -4 route get 1.1.1.1 \| grep -oP 'src \K[\d.]+'` (Linux) or `ipconfig getifaddr en0` (macOS). |
 | `EXPO_TOKEN` (optional) | Only if you are signed in to the Expo Go app on your phone: create a token on [expo.dev](https://expo.dev) > Account settings > Access tokens, and uncomment the line. |
 
