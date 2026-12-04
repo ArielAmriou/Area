@@ -58,6 +58,8 @@ services:
     volumes:
       - ./frontend/web-area/:/apps/web
       - /apps/web/node_modules/
+    environment:
+      VITE_API_URL: http://localhost:${BACKEND_PORT:-8000}
     ports:
       - "${WEB_PORT:-5173}:${WEB_PORT:-5173}"
     command:
