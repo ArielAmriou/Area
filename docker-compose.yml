@@ -79,6 +79,8 @@ services:
       - areanet
     env_file:
       - .env
+    environment:
+      EXPO_PUBLIC_API_URL: http://${REACT_NATIVE_PACKAGER_HOSTNAME}:${BACKEND_PORT:-8000}
     tty: true
     volumes:
       - ./frontend/mobile-area/:/apps/mobile
