@@ -667,7 +667,7 @@ C'est la solution la plus rapide à démarrer : un seul programme, une seule bas
 > **En une phrase :** le plus simple et suffisant pour un prototype, mais fragile pour un produit qui doit tourner tout seul.
 
 ### Le monolithe modulaire avec workers : le bon équilibre pour AREA
-
+ 
 Il garde la simplicité du monolithe (un seul code, une seule base, des [transactions](#transaction) simples) tout en séparant le travail de fond dans des [workers](#worker). L'API reste réactive, les hooks tournent sans client ouvert, un crash ne fait pas perdre de travail, et on ajoute de la capacité par simple configuration. En contrepartie, il faut maîtriser la [file de tâches](#file-de-taches) et le [scheduler](#scheduler), rendre les REActions [idempotentes](#idempotence) puisqu'une tâche interrompue peut être rejouée, et accepter que PostgreSQL et le scheduler restent des points uniques. Il ne permet pas non plus de déployer ni de faire évoluer les parties indépendamment.
 
 > **En une phrase :** le meilleur compromis pour AREA, à condition d'en assumer les contraintes : idempotence, surveillance de la file et discipline entre modules.
