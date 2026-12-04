@@ -10,12 +10,17 @@ services:
       - postgres:/var/lib/postgresql/data
     ports:
       - "${POSTGRES_PORT}:${POSTGRES_PORT}"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      retries: 15
 
   backend:
     image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
     container_name: backend-area
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     networks:
       - areanet
     env_file:
@@ -34,8 +39,10 @@ services:
       - /bin/bash
       - -c
       - |
+        set -e
         cd /apps/backend/
         uv sync --frozen
+        uv run alembic upgrade head
         uv run fastapi dev --host 0.0.0.0 --port 8000
 
   web:

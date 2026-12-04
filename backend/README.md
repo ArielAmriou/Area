@@ -31,6 +31,8 @@ PostgreSQL runs in the `db` container. The connection (`app/database.py`) is bui
 
 The schema is managed with [Alembic](https://alembic.sqlalchemy.org/). Migration files live in `migrations/versions/` and must be committed.
 
+`docker compose up` applies them automatically: once the `db` healthcheck passes, the backend container runs `alembic upgrade head` before starting the server. To apply a migration you just pulled or created, restart it: `docker compose restart backend`.
+
 Running Alembic from your machine (database in docker), run this first in your shell:
 
 ```bash
@@ -78,7 +80,7 @@ Or run the same commands inside the backend container: `docker compose exec back
 ### Other commands
 
 ```bash
-uv run alembic upgrade head      # apply all pending migrations (do this after pulling)
+uv run alembic upgrade head      # apply all pending migrations (docker compose does it on start)
 uv run alembic downgrade -1      # undo the last migration
 uv run alembic current           # migration the database is at
 uv run alembic history           # list all migrations
