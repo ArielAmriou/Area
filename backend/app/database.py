@@ -1,3 +1,11 @@
+#
+# EPITECH PROJECT, 2026
+# Projects
+# File description:
+# database.py
+#
+
+
 import os
 from collections.abc import Iterator
 
