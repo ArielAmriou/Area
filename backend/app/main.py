@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from .routers import health
+from .modules import health
 
 app = FastAPI(title="AREA")
 

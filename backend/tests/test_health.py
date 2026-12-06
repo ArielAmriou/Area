@@ -4,7 +4,7 @@ from unittest.mock import MagicMock
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
-from app.database import get_db
+from app.core.database import get_db
 from app.main import app
 
 client = TestClient(app)
