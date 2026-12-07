@@ -8,10 +8,11 @@ services:
       - .env
     volumes:
       - postgres:/var/lib/postgresql/data
+    command: ["postgres", "-p", "${POSTGRES_PORT:-5432}"]
     ports:
-      - "${POSTGRES_PORT}:${POSTGRES_PORT}"
+      - "${POSTGRES_PORT:-5432}:${POSTGRES_PORT:-5432}"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB} -p $${POSTGRES_PORT:-5432}"]
       interval: 2s
       retries: 15
 
@@ -31,10 +32,12 @@ services:
       UV_PROJECT_ENVIRONMENT: /opt/venv
       # Don't write root-owned __pycache__ folders into the mounted folder
       PYTHONDONTWRITEBYTECODE: 1
+      # Browser origins allowed to call the API (default: the web and Expo web clients)
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:${WEB_PORT:-5173},http://localhost:${MOBILE_PORT:-8081}}
     volumes:
       - ./backend/:/apps/backend
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT:-8000}:${BACKEND_PORT:-8000}"
     command:
       - /bin/bash
       - -c
@@ -43,7 +46,7 @@ services:
         cd /apps/backend/
         uv sync --frozen
         uv run alembic upgrade head
-        uv run fastapi dev --host 0.0.0.0 --port 8000
+        uv run fastapi dev --host 0.0.0.0 --port ${BACKEND_PORT:-8000}
 
   web:
     image: oven/bun:1
@@ -55,15 +58,17 @@ services:
     volumes:
       - ./frontend/web-area/:/apps/web
       - /apps/web/node_modules/
+    environment:
+      VITE_API_URL: http://localhost:${BACKEND_PORT:-8000}
     ports:
-      - "5173:5173"
+      - "${WEB_PORT:-5173}:${WEB_PORT:-5173}"
     command:
       - /bin/bash
       - -c
       - |
         cd /apps/web/
         bun install --frozen-lockfile
-        bun run dev --host 0.0.0.0 --port 5173
+        bun run dev --host 0.0.0.0 --port ${WEB_PORT:-5173}
 
   mobile:
     image: oven/bun:1
@@ -74,12 +79,14 @@ services:
       - areanet
     env_file:
       - .env
+    environment:
+      EXPO_PUBLIC_API_URL: http://${REACT_NATIVE_PACKAGER_HOSTNAME}:${BACKEND_PORT:-8000}
     tty: true
     volumes:
       - ./frontend/mobile-area/:/apps/mobile
       - /apps/mobile/node_modules/
     ports:
-      - "8081:8081"
+      - "${MOBILE_PORT:-8081}:${MOBILE_PORT:-8081}"
     command:
       - /bin/bash
       - -c
@@ -91,7 +98,7 @@ services:
         GROUP="$$(stat -c %g .)"
         chown "$$OWNER:$$GROUP" node_modules
         exec setpriv --reuid="$$OWNER" --regid="$$GROUP" --clear-groups \
-          env HOME=/tmp bash -c 'bun install --frozen-lockfile && bunx expo start --port 8081'
+          env HOME=/tmp bash -c 'bun install --frozen-lockfile && bunx expo start --port ${MOBILE_PORT:-8081}'
 
 volumes:
   postgres:
