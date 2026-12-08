@@ -1,7 +1,7 @@
-from datetime import datetime
 import enum
+from datetime import datetime
 
-from sqlalchemy import Index, ForeignKey, Enum, DateTime, func, text
+from sqlalchemy import DateTime, Enum, ForeignKey, Index, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -11,9 +11,11 @@ class JobStatus(enum.StrEnum):
     QUEUED = "queued"
     RUNNING = "running"
 
+
 class JobKind(enum.StrEnum):
     HOOK = "hook"
     WORKFLOW = "workflow"
+
 
 class Job(Base):
     __tablename__ = "jobs"
@@ -36,7 +38,9 @@ class Job(Base):
         server_default=JobKind.HOOK.value,
     )
     status: Mapped[JobStatus] = mapped_column(
-        Enum(JobStatus, name="job_status", values_callable=lambda e: [m.value for m in e]),
+        Enum(
+            JobStatus, name="job_status", values_callable=lambda e: [m.value for m in e]
+        ),
         default=JobStatus.QUEUED,
         server_default=JobStatus.QUEUED.value,
     )

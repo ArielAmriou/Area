@@ -1,10 +1,10 @@
 from datetime import datetime
-import enum
 
-from sqlalchemy import ForeignKey, Enum, DateTime, func, true
+from sqlalchemy import DateTime, ForeignKey, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+
 
 class Hook(Base):
     __tablename__ = "hooks"

@@ -8,7 +8,6 @@ from app.database import SessionLocal
 from app.models.hook import Hook
 from app.models.job import Job, JobKind
 
-
 TICK_SECONDS = 5
 HOOK_INTERVAL = timedelta(minutes=1)
 BATCH_SIZE = 500

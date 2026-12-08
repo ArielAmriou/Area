@@ -1,16 +1,18 @@
-from datetime import datetime
 import enum
+from datetime import datetime
 
-from sqlalchemy import ForeignKey, Enum, DateTime, String, func, true
+from sqlalchemy import DateTime, Enum, ForeignKey, String, func, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
+
 
 class WorkflowStatus(enum.StrEnum):
     RUNNING = "running"
     SUCCESS = "success"
     FAILED = "failed"
     DEAD = "dead"
+
 
 class Workflow(Base):
     __tablename__ = "workflows"
@@ -22,11 +24,12 @@ class Workflow(Base):
     name: Mapped[str] = mapped_column(String(50))
     enable: Mapped[bool] = mapped_column(default=True, server_default=true())
     created_at: Mapped[datetime] = mapped_column(
-            DateTime(timezone=True), server_default=func.now()
-        )
+        DateTime(timezone=True), server_default=func.now()
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
+
 
 class WorkflowArchive(Base):
     __tablename__ = "workflows_archive"
@@ -36,7 +39,11 @@ class WorkflowArchive(Base):
         ForeignKey("workflows.id", ondelete="CASCADE"), index=True
     )
     status: Mapped[WorkflowStatus] = mapped_column(
-        Enum(WorkflowStatus, name="Workflow_status", values_callable=lambda e: [m.value for m in e]),
+        Enum(
+            WorkflowStatus,
+            name="Workflow_status",
+            values_callable=lambda e: [m.value for m in e],
+        ),
         default=WorkflowStatus.RUNNING,
         server_default=WorkflowStatus.RUNNING.value,
     )
