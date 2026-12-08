@@ -4,7 +4,7 @@ from datetime import timedelta
 from sqlalchemy import func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 
-from app.database import SessionLocal
+from app.core.database import SessionLocal
 from app.models.hook import Hook
 from app.models.job import Job, JobKind
 
