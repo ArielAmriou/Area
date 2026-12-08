@@ -8,7 +8,7 @@ from app.database import Base
 
 class WorkflowStatus(enum.StrEnum):
     RUNNING = "running"
-    SCCESS = "success"
+    SUCCESS = "success"
     FAILED = "failed"
     DEAD = "dead"
 

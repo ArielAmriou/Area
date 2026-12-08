@@ -1,7 +1,7 @@
 from datetime import datetime
 import enum
 
-from sqlalchemy import ForeignKey, Enum, DateTime, String, func
+from sqlalchemy import Index, ForeignKey, Enum, DateTime, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -17,6 +17,14 @@ class JobKind(enum.StrEnum):
 
 class Job(Base):
     __tablename__ = "jobs"
+    __table_args__ = (
+        Index(
+            "uq_jobs_pending_hook",
+            "hook_id",
+            unique=True,
+            postgresql_where=text("kind = 'hook'"),
+        ),
+    )
 
     id: Mapped[int] = mapped_column(primary_key=True)
     workflow_id: Mapped[int] = mapped_column(
@@ -34,4 +42,7 @@ class Job(Base):
     )
     start_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
+    )
+    hook_id: Mapped[int | None] = mapped_column(
+        ForeignKey("hooks.id", ondelete="CASCADE")
     )
