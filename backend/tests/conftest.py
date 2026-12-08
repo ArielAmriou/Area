@@ -1,8 +1,10 @@
 import os
 
-# Settings() is created when app.core.config is imported, and SECRET_KEY is required.
-# Set a test value before any test module imports the app (no effect if already set).
+# Settings() is created when app.core.config is imported, and SECRET_KEY and
+# POSTGRES_PASSWORD are required. Set test values before any test module imports
+# the app (no effect if already set). Tests use SQLite or mock the database.
 os.environ.setdefault("SECRET_KEY", "test-secret-key-" + "x" * 48)
+os.environ.setdefault("POSTGRES_PASSWORD", "test")
 
 from collections.abc import Iterator
 
@@ -12,7 +14,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.database import Base, get_db
+from app.core.database import Base, get_db
 from app.main import app
 
 

@@ -13,16 +13,16 @@ from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from ..core.security import (
+from app.core.security import (
     DUMMY_HASH,
     create_access_token,
     hash_password,
     verify_password,
 )
-from ..dependencies import DbSession
-from ..models import User
-from ..schemas.token import Token
-from ..schemas.users import (
+from app.dependencies import DbSession
+from app.models import User
+from app.schemas.token import Token
+from app.schemas.users import (
     PASSWORD_MAX_LENGTH,
     UserCreate,
     UserRead,

@@ -5,7 +5,8 @@
 # init.py
 #
 
+"""All database tables. Import each new model here so Alembic sees it."""
 
-from .user import User
+from app.models.user import User
 
 __all__ = ["User"]

@@ -12,9 +12,9 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import select
 
-from ..dependencies import CurrentSuperuser, CurrentUser, DbSession
-from ..models import User
-from ..schemas.users import UserRead
+from app.dependencies import CurrentSuperuser, CurrentUser, DbSession
+from app.models import User
+from app.schemas.users import UserRead
 
 router = APIRouter(prefix="/users", tags=["users"])
 

@@ -12,8 +12,8 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
+from .core.database import get_db
 from .core.security import decode_access_token
-from .database import get_db
 from .models import User
 
 # Must match the login route path.

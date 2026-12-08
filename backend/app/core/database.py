@@ -5,20 +5,20 @@
 # database.py
 #
 
-
-import os
 from collections.abc import Iterator
 
 from sqlalchemy import URL, create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
+from app.core.config import settings
+
 DATABASE_URL = URL.create(
     drivername="postgresql+psycopg",
-    username=os.getenv("POSTGRES_USER", "area"),
-    password=os.getenv("POSTGRES_PASSWORD"),
-    host=os.getenv("POSTGRES_HOST", "db"),
-    port=int(os.getenv("POSTGRES_PORT", "5432")),
-    database=os.getenv("POSTGRES_DB", "area"),
+    username=settings.postgres_user,
+    password=settings.postgres_password,
+    host=settings.postgres_host,
+    port=settings.postgres_port,
+    database=settings.postgres_db,
 )
 
 engine = create_engine(DATABASE_URL, pool_pre_ping=True)

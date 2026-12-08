@@ -1,9 +1,23 @@
-import { Text, View, StyleSheet } from "react-native";
+import { useEffect, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+
+import { API_URL, getHealth } from "@/api";
 
 export default function Index() {
+  const [backend, setBackend] = useState("checking...");
+
+  useEffect(() => {
+    getHealth()
+      .then((health) => setBackend(`${health.status} (database: ${health.database})`))
+      .catch(() => setBackend("unreachable"));
+  }, []);
+
   return (
     <View style={styles.container}>
-      <Text>Edit src/app/index.tsx to edit this screen.</Text>
+      <Text>AREA</Text>
+      <Text>
+        Backend ({API_URL}): {backend}
+      </Text>
     </View>
   );
 }
