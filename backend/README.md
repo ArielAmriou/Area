@@ -10,6 +10,7 @@ Stack choices: [spikes/backend/DECISION.md](../spikes/backend/DECISION.md) and [
 uv sync                  # install dependencies (creates .venv)
 uv run fastapi dev       # dev server with auto-reload on http://127.0.0.1:8000
 uv run fastapi run       # production server
+uv run python -m app.scheduler   # scheduler (background process)
 uv run pytest            # tests
 uv run ruff check        # lint
 uv run ruff format       # format
@@ -21,6 +22,22 @@ API docs: `/docs` (Swagger UI), `/redoc` (Redoc), `/openapi.json`.
 Add a dependency with `uv add <package>` (`uv add --dev <package>` for dev tools).
 
 Routes are declared with `APIRouter` in `app/routers/` and registered in `app/main.py` with `app.include_router()`.
+
+## Scheduler
+
+`app/scheduler.py` runs as its own process (the `scheduler` service in docker compose), separate from the API.
+
+Every 5 seconds, in one transaction, it:
+
+1. selects the enabled hooks whose `next_run_at` has passed (`FOR UPDATE SKIP LOCKED`);
+2. inserts one `hook` job per hook into `jobs`. The unique index `uq_jobs_pending_hook` skips a hook that already has a queued or running job;
+3. moves each hook's `next_run_at` one minute ahead.
+
+The settings (`TICK_SECONDS`, `HOOK_INTERVAL`, `BATCH_SIZE`) are constants at the top of the file. If a pass fails (for example, migrations not applied yet), the error is logged and the next tick retries.
+
+The scheduler does not reload on save: after changing its code, run `docker compose restart scheduler`. Logs: `docker compose logs -f scheduler`.
+
+Workers are not written yet: jobs stay in `jobs`, so each hook gets at most one job. A worker must delete a job from `jobs` once it is finished.
 
 ## Database
 
