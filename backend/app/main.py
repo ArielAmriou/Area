@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .modules import health
+from .modules.services import discord
 
 CORS_ORIGINS = [
     origin.strip()
@@ -24,3 +25,4 @@ app.add_middleware(
 )
 
 app.include_router(health.router)
+app.include_router(discord.router)
