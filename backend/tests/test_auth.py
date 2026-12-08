@@ -53,14 +53,53 @@ def test_register_duplicate_email_is_rejected(client: TestClient) -> None:
     assert response.json()["detail"] == "Email already registered"
 
 
-def test_register_emails_are_case_sensitive(client: TestClient) -> None:
+def test_register_concurrent_duplicate_is_rejected(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Simulate a race: another request inserted the same email after our
+    # "does it exist?" check, so the check misses it and the database's
+    # unique constraint is what stops the duplicate.
+    register(client, "alice@example.com")
+
+    with monkeypatch.context() as m:
+        m.setattr(db, "scalar", lambda *args, **kwargs: None)
+        response = client.post(
+            "/auth/register", json={"email": "alice@example.com", "password": PASSWORD}
+        )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Email already registered"
+    # The session was rolled back and still works.
+    assert login(client, "alice@example.com")
+
+
+def test_register_stores_the_email_in_lowercase(client: TestClient) -> None:
+    body = register(client, "Alice.Smith@EXAMPLE.com")
+
+    assert body["email"] == "alice.smith@example.com"
+
+
+def test_register_emails_are_case_insensitive(client: TestClient) -> None:
     register(client, "alice@example.com")
 
     response = client.post(
-        "/auth/register", json={"email": "Alice@example.com", "password": PASSWORD}
+        "/auth/register", json={"email": "ALICE@example.com", "password": PASSWORD}
     )
 
-    assert response.status_code == 201
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Email already registered"
+
+
+def test_register_email_too_long_is_rejected(client: TestClient) -> None:
+    # Valid shape, but 257 characters: over the 254 limit for an email address.
+    domain = ".".join(["b" * 60] * 3) + ".com"
+    response = client.post(
+        "/auth/register",
+        json={"email": "a" * 69 + "@" + domain, "password": PASSWORD},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "email"]
 
 
 def test_register_cannot_make_yourself_admin(client: TestClient) -> None:
@@ -131,14 +170,30 @@ def test_login_unknown_email_gives_the_same_error(client: TestClient) -> None:
     assert response.json()["detail"] == "Incorrect email or password"
 
 
-def test_login_email_is_case_sensitive(client: TestClient) -> None:
+@pytest.mark.parametrize(
+    "login_email", ["Alice@Example.com", "ALICE@EXAMPLE.COM", "  alice@example.com "]
+)
+def test_login_email_is_case_insensitive(client: TestClient, login_email: str) -> None:
+    user = register(client, "alice@example.com")
+
+    response = client.post(
+        "/auth/login", data={"username": login_email, "password": PASSWORD}
+    )
+
+    assert response.status_code == 200
+    assert decode_access_token(response.json()["access_token"]) == str(user["id"])
+
+
+def test_login_password_too_long_is_rejected(client: TestClient) -> None:
     register(client, "alice@example.com")
 
     response = client.post(
-        "/auth/login", data={"username": "Alice@example.com", "password": PASSWORD}
+        "/auth/login",
+        data={"username": "alice@example.com", "password": "x" * 129},
     )
 
     assert response.status_code == 401
+    assert response.json()["detail"] == "Incorrect email or password"
 
 
 def test_login_inactive_user_is_rejected(client: TestClient, db: Session) -> None:

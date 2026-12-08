@@ -123,7 +123,12 @@ uv run alembic upgrade head      # apply all pending migrations (docker compose 
 uv run alembic downgrade -1      # undo the last migration
 uv run alembic current           # migration the database is at
 uv run alembic history           # list all migrations
+uv run alembic check             # fail if the models changed without a migration
 ```
+
+### Migrations in CI
+
+The pytest tests build their database from the models, not from the migrations. The `migrations` job in `.github/workflows/test.yml` tests the migrations on a throwaway PostgreSQL: it runs `alembic upgrade head`, then `alembic check`, then `alembic downgrade base`. It fails if a migration crashes, if a model changed without a migration, or if a downgrade is broken.
 
 ## Authentication
 
@@ -134,7 +139,7 @@ Users register with an email and a password, then log in to get a JWT access tok
 | `POST /auth/register` | JSON: `{"email": "...", "password": "..."}` | `201` the created user (`id`, `email`, `is_active`, `is_superuser`, `created_at`)<br>`409` email already registered<br>`422` invalid body |
 | `POST /auth/login` | Form data: `username` (the **email**), `password` | `200` `{"access_token": "...", "token_type": "bearer"}`<br>`401` wrong email or password, or inactive account |
 
-- **Email**: must be a valid address. Emails are case-sensitive: `Alice@example.com` and `alice@example.com` are two different accounts.
+- **Email**: must be a valid address (at most 254 characters). Emails are case-insensitive: they are stored in lowercase, so `Alice@example.com` and `alice@example.com` are the same account, at registration and at login.
 - **Password**: 8 to 128 characters. Only its hash is stored (`pwdlib`), it is never returned.
 - **Login field name**: the OAuth2 standard calls the field `username`, but it holds the user's email.
 - **Inactive accounts** (`is_active = false`) cannot log in.
