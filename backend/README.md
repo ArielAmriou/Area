@@ -20,7 +20,7 @@ API docs: `/docs` (Swagger UI), `/redoc` (Redoc), `/openapi.json`.
 
 Add a dependency with `uv add <package>` (`uv add --dev <package>` for dev tools).
 
-Code is organised by domain: `app/core/` (database, shared code) and `app/modules/<domain>/` (router, models, services of one domain). Routes are declared with `APIRouter` in `app/modules/<domain>/router.py`, exposed by the module's `__init__.py`, and registered in `app/main.py` with `app.include_router()`.
+Code is organised by domain: `app/core/` (database, shared code), `app/models/` (all database tables) and `app/modules/<domain>/` (router, services of one domain). Routes are declared with `APIRouter` in `app/modules/<domain>/router.py`, exposed by the module's `__init__.py`, and registered in `app/main.py` with `app.include_router()`.
 
 ## Database
 
@@ -43,7 +43,7 @@ Or run the same commands inside the backend container: `docker compose exec back
 
 ### Make a migration
 
-1. Create or change a model in `app/modules/<domain>/models.py`. Models inherit from `Base` (`app/core/database.py`):
+1. Create or change a model in `app/models/`, one file per table. Models inherit from `Base` (`app/core/database.py`):
 
    ```python
    from sqlalchemy.orm import Mapped, mapped_column
@@ -58,10 +58,10 @@ Or run the same commands inside the backend container: `docker compose exec back
        email: Mapped[str] = mapped_column(unique=True)
    ```
 
-2. For a new module with models, import its `models` in `migrations/env.py` (otherwise Alembic doesn't see it):
+2. For a new model, import it in `app/models/__init__.py` (otherwise Alembic doesn't see it):
 
    ```python
-   import app.modules.auth.models  # noqa: F401
+   from app.models.user import User
    ```
 
 3. Generate the migration. Alembic compares the models with the database:

@@ -2,7 +2,7 @@ from logging.config import fileConfig
 
 from alembic import context
 
-import app.modules.auth.models  # noqa: F401
+import app.models  # noqa: F401
 from app.core.database import DATABASE_URL, Base, engine
 
 config = context.config
