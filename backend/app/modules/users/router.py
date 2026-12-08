@@ -9,7 +9,7 @@
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import select
 
 from app.dependencies import CurrentSuperuser, CurrentUser, DbSession
@@ -33,3 +33,22 @@ def read_users(
 @router.get("/me", response_model=UserRead)
 def read_me(current_user: CurrentUser) -> User:
     return current_user
+
+
+@router.delete("/me", status_code=status.HTTP_204_NO_CONTENT)
+def delete_me(current_user: CurrentUser, db: DbSession) -> None:
+    """Delete the logged-in user's account. Its tokens stop working."""
+    db.delete(current_user)
+    db.commit()
+
+
+@router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_user(user_id: int, _admin: CurrentSuperuser, db: DbSession) -> None:
+    """Delete any user's account. Admins only."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+    db.delete(user)
+    db.commit()

@@ -142,3 +142,82 @@ def test_list_users_invalid_pagination_is_rejected(
     response = client.get(f"/users/?{query}", headers=auth_header(token))
 
     assert response.status_code == 422
+
+
+# --- DELETE /users/me ---
+
+
+def test_delete_me(client: TestClient, db: Session) -> None:
+    user = register(client, "alice@example.com")
+    token = login(client, "alice@example.com")
+
+    response = client.delete("/users/me", headers=auth_header(token))
+
+    assert response.status_code == 204
+    assert db.get(User, user["id"]) is None
+    # The token no longer works and the email can be registered again.
+    assert client.get("/users/me", headers=auth_header(token)).status_code == 401
+    register(client, "alice@example.com")
+
+
+def test_delete_me_without_token_is_rejected(client: TestClient) -> None:
+    response = client.delete("/users/me")
+
+    assert response.status_code == 401
+
+
+def test_delete_me_keeps_other_users(client: TestClient, db: Session) -> None:
+    register(client, "alice@example.com")
+    bob = register(client, "bob@example.com")
+    token = login(client, "alice@example.com")
+
+    client.delete("/users/me", headers=auth_header(token))
+
+    assert db.get(User, bob["id"]) is not None
+
+
+# --- DELETE /users/{user_id}: admin only ---
+
+
+def test_delete_user_as_admin(client: TestClient, db: Session) -> None:
+    admin = register(client, "admin@example.com")
+    bob = register(client, "bob@example.com")
+    make_admin(db, admin["id"])
+    token = login(client, "admin@example.com")
+
+    response = client.delete(f"/users/{bob['id']}", headers=auth_header(token))
+
+    assert response.status_code == 204
+    assert db.get(User, bob["id"]) is None
+
+
+def test_delete_unknown_user_as_admin_is_not_found(
+    client: TestClient, db: Session
+) -> None:
+    admin = register(client, "admin@example.com")
+    make_admin(db, admin["id"])
+    token = login(client, "admin@example.com")
+
+    response = client.delete("/users/999", headers=auth_header(token))
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "User not found"
+
+
+def test_delete_user_as_regular_user_is_forbidden(
+    client: TestClient, db: Session
+) -> None:
+    register(client, "alice@example.com")
+    bob = register(client, "bob@example.com")
+    token = login(client, "alice@example.com")
+
+    response = client.delete(f"/users/{bob['id']}", headers=auth_header(token))
+
+    assert response.status_code == 403
+    assert db.get(User, bob["id"]) is not None
+
+
+def test_delete_user_without_token_is_rejected(client: TestClient) -> None:
+    response = client.delete("/users/1")
+
+    assert response.status_code == 401
