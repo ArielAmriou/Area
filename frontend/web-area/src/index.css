@@ -1,7 +1,72 @@
 @import "tailwindcss";
 @import "@heroui/styles";
 
-:root {
-  /* Purple accent (buttons, links, focus ring) */
-  --accent: oklch(0.55 0.2 293);
+/* AREA design system tokens mapped onto HeroUI theme variables. */
+:root,
+.light,
+[data-theme="light"] {
+  --background: #f7f7f5;
+  --foreground: #16181d;
+  --surface: #ffffff;
+  --surface-foreground: var(--foreground);
+  --muted: #4a4f59;
+
+  /* HeroUI "accent" is the design's "primary": main action, links. */
+  --accent: #1747a6;
+  --accent-foreground: #ffffff;
+  --link: var(--accent);
+  --focus: #16181d;
+
+  --danger: #b42318;
+  --danger-foreground: #ffffff;
+
+  /* Card outlines and dividers. */
+  --border: #d9dad6;
+  --separator: #d9dad6;
+
+  /* Inputs: a visible 1px border, 10px radius. */
+  --field-background: #ffffff;
+  --field-foreground: var(--foreground);
+  --field-placeholder: var(--muted);
+  --field-border: #8a8f98;
+  --field-border-width: 1px;
+  --field-radius: 10px;
+
+  /* Brand yellow: logo tile and highlights only. */
+  --brand: #ffc629;
+  --brand-foreground: #16181d;
+  --sunken: #eeeeea;
+}
+
+.dark,
+[data-theme="dark"] {
+  --background: #111316;
+  --foreground: #f2f3f5;
+  --surface: #1b1e23;
+  --muted: #b8bcc4;
+  --accent: #8fb4ff;
+  --accent-foreground: #0b1a3a;
+  --focus: #ffc629;
+  --danger: #ff9b8f;
+  --danger-foreground: #3d1714;
+  --border: #33373e;
+  --separator: #33373e;
+  --field-background: #1b1e23;
+  --field-border: #8a909b;
+  --sunken: #0b0c0e;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-sunken: var(--sunken);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  -webkit-font-smoothing: antialiased;
 }

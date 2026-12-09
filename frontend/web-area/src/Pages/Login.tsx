@@ -1,77 +1,63 @@
 import type { SyntheticEvent } from "react";
-import { Button, Checkbox, FieldError, Form, Input, Label, TextField } from "@heroui/react";
-import { linkVariants } from "@heroui/styles";
+import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { Link as RouterLink } from "react-router";
-import AuthTabs from "../Components/AuthTabs";
+import AuthLayout from "../Components/AuthLayout";
 import GoogleIcon from "../Components/GoogleIcon";
+import OrDivider from "../Components/OrDivider";
 import PasswordField from "../Components/PasswordField";
 
 function Login() {
-  const link = linkVariants();
-
   const onSubmit = (e: SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // TODO: call the login endpoint through the generated OpenAPI client once it exists.
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <div className="flex w-full max-w-sm flex-col gap-6">
-        <header className="flex flex-col gap-2 text-center">
-          <h1 className="text-3xl font-semibold">Log in to your account</h1>
-          <p className="text-muted">Welcome back! Please enter your details.</p>
-        </header>
+    <AuthLayout title="Log in">
+      <Button
+        fullWidth
+        className="h-12 rounded-[10px] border-field-border text-sm font-semibold"
+        variant="outline"
+        onPress={() => {
+          // TODO: start the Google OAuth flow once the server exposes it.
+        }}
+      >
+        <GoogleIcon />
+        Continue with Google
+      </Button>
 
-        <AuthTabs selected="login" />
+      <OrDivider />
 
-        <Form className="flex flex-col gap-5" onSubmit={onSubmit}>
-          <TextField isRequired fullWidth name="email" type="email">
-            <Label>Email</Label>
-            <Input autoComplete="email" placeholder="Enter your email" />
-            <FieldError />
-          </TextField>
+      <Form className="flex flex-col gap-6" onSubmit={onSubmit}>
+        <TextField isRequired fullWidth className="gap-2" name="email" type="email">
+          <Label className="text-sm font-semibold">Email</Label>
+          <Input autoComplete="email" className="h-12 text-base" />
+          <FieldError className="text-sm font-semibold" />
+        </TextField>
 
-          <PasswordField autoComplete="current-password" label="Password" name="password" />
-
-          <div className="flex items-center justify-between">
-            <Checkbox name="remember">
-              <Checkbox.Content>
-                <Checkbox.Control>
-                  <Checkbox.Indicator />
-                </Checkbox.Control>
-                Remember for 30 days
-              </Checkbox.Content>
-            </Checkbox>
-            <RouterLink className={`${link.base()} font-semibold text-accent no-underline`} to="/forgot-password">
-              Forgot password
+        <PasswordField
+          autoComplete="current-password"
+          label="Password"
+          labelAside={
+            <RouterLink className="text-sm text-link underline underline-offset-4" to="/forgot-password">
+              Forgot?
             </RouterLink>
-          </div>
+          }
+          name="password"
+        />
 
-          <div className="flex flex-col gap-3">
-            <Button fullWidth size="lg" type="submit">
-              Sign in
-            </Button>
-            <Button
-              fullWidth
-              size="lg"
-              variant="outline"
-              onPress={() => {
-                // TODO: start the Google OAuth flow once the server exposes it.
-              }}
-            >
-              <GoogleIcon />
-              Sign in with Google
-            </Button>
-          </div>
-        </Form>
+        <Button fullWidth className="h-12 rounded-[10px] text-sm font-semibold" type="submit">
+          Log in
+        </Button>
+      </Form>
 
-        <p className="text-center text-sm text-muted">
-          Don&apos;t have an account?{" "}
-          <RouterLink className={`${link.base()} font-semibold text-accent no-underline`} to="/register">
-            Sign up
-          </RouterLink>
-        </p>
-      </div>
-    </main>
+      <p className="text-center text-sm text-muted">
+        No account?{" "}
+        <RouterLink className="font-semibold text-link underline underline-offset-4" to="/register">
+          Create an account
+        </RouterLink>
+      </p>
+    </AuthLayout>
   );
 }
 
