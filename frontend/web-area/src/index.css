@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+
+:root {
+  /* Purple accent (buttons, links, focus ring) */
+  --accent: oklch(0.55 0.2 293);
+}
