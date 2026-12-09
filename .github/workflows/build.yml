@@ -21,6 +21,7 @@ jobs:
       - name: Check the app loads
         env:
           POSTGRES_PASSWORD: ci-only
+          SECRET_KEY: ci-only-not-a-real-secret-key-0000000000000000000000
         run: uv run python -c "from app.main import app"
 
   web:

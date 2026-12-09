@@ -48,6 +48,7 @@ jobs:
       POSTGRES_DB: area
       POSTGRES_HOST: localhost
       POSTGRES_PORT: 5432
+      SECRET_KEY: ci-only-not-a-real-secret-key-0000000000000000000000
     steps:
       - name: Checkout
         uses: actions/checkout@v6
