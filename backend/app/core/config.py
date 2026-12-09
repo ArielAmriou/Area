@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     postgres_host: str = "db"
     postgres_port: int = 5432
     postgres_db: str = "area"
+    discord_webhook_url: str = ""
 
 
 settings = Settings()
