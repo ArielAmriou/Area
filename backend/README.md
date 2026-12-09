@@ -176,8 +176,7 @@ from ..dependencies import CurrentUser
 
 
 @router.get("/something")
-def read_something(current_user: CurrentUser) -> ...:
-    ...
+def read_something(current_user: CurrentUser) -> ...: ...
 ```
 
 For an admin-only route, use `CurrentSuperuser` instead. It does the same checks, then answers `403` if the user is not an admin:
@@ -187,8 +186,7 @@ from ..dependencies import CurrentSuperuser
 
 
 @router.get("/admin-thing")
-def read_admin_thing(admin: CurrentSuperuser) -> ...:
-    ...
+def read_admin_thing(admin: CurrentSuperuser) -> ...: ...
 ```
 
 ### Admins
