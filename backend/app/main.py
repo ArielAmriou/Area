@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .modules import health
-from .modules.services import discord
+from .modules.connectors import discord
 
 CORS_ORIGINS = [
     origin.strip()
