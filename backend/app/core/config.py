@@ -6,14 +6,19 @@
 #
 
 
+from pathlib import Path
+
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Repository root .env (shared with docker-compose), found whatever the working directory.
+_ROOT_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
 
 class Settings(BaseSettings):
     """Application settings, read from environment variables or a .env file."""
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(_ROOT_ENV_FILE, ".env"), extra="ignore")
 
     algorithm: str = "HS384"
     secret_key: str = Field(min_length=48)
