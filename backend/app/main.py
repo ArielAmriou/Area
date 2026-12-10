@@ -1,9 +1,16 @@
+#
+# EPITECH PROJECT, 2026
+# Projects
+# File description:
+# main.py
+#
+
 import os
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .modules import health
+from .modules import auth, health, users
 from .modules.connectors import discord
 
 CORS_ORIGINS = [
@@ -25,4 +32,6 @@ app.add_middleware(
 )
 
 app.include_router(health.router)
+app.include_router(auth.router)
+app.include_router(users.router)
 app.include_router(discord.router)

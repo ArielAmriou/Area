@@ -21,6 +21,50 @@ jobs:
       - name: Pytest
         run: uv run pytest
 
+  migrations:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    # Throwaway PostgreSQL, same image as docker-compose.yml.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: area
+          POSTGRES_PASSWORD: area
+          POSTGRES_DB: area
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U area -d area"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    # Read by app/database.py, which Alembic uses to connect.
+    env:
+      POSTGRES_USER: area
+      POSTGRES_PASSWORD: area
+      POSTGRES_DB: area
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      SECRET_KEY: ci-only-not-a-real-secret-key-0000000000000000000000
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.14'
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Apply all migrations
+        run: uv run alembic upgrade head
+      - name: Check migrations match the models
+        run: uv run alembic check
+      - name: Revert all migrations
+        run: uv run alembic downgrade base
+
   web:
     runs-on: ubuntu-latest
     defaults:
