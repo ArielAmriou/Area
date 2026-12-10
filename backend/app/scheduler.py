@@ -1,4 +1,4 @@
-"""Hook scheduler: queues a check job for every hook that is due.
+"""Hook scheduler: puts every hook that is due in the in-memory hook queue.
 
 APScheduler runs schedule_due_hooks() every TICK_SECONDS inside the API
 process (started and stopped by the FastAPI lifespan in app/main.py).
@@ -7,12 +7,11 @@ process (started and stopped by the FastAPI lifespan in app/main.py).
 from datetime import timedelta
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from sqlalchemy import func, select, text, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import func, select, update
 
 from app.core.database import SessionLocal
+from app.hook_queue import HookCheck, hook_queue
 from app.models.hook import Hook
-from app.models.job import Job, JobKind
 
 TICK_SECONDS = 5
 """Pause between two passes over the hooks table."""
@@ -25,10 +24,12 @@ BATCH_SIZE = 500
 
 
 def schedule_due_hooks() -> int:
-    """Queue one check job per due hook and move its next run forward.
+    """Queue a check for every due hook and move its next run forward.
 
-    Everything happens in one transaction, so a crash can neither lose a check
-    nor queue it twice. Returns the number of hooks handled.
+    The hooks are locked (FOR UPDATE SKIP LOCKED) and their next_run_at moved
+    in one transaction, so two API processes never take the same hook. They
+    are queued only after the commit: if the commit fails, nothing is queued.
+    Returns the number of checks queued.
     """
     with SessionLocal.begin() as db:
         hooks = db.scalars(
@@ -40,31 +41,15 @@ def schedule_due_hooks() -> int:
         ).all()
         if not hooks:
             return 0
-
-        db.execute(
-            insert(Job)
-            .values(
-                [
-                    {
-                        "kind": JobKind.HOOK,
-                        "hook_id": hook.id,
-                        "workflow_id": hook.workflow_id,
-                    }
-                    for hook in hooks
-                ]
-            )
-            .on_conflict_do_nothing(
-                index_elements=[Job.hook_id],
-                index_where=text("kind = 'hook'"),
-            )
-        )
+        checks = [HookCheck(hook_id=h.id, workflow_id=h.workflow_id) for h in hooks]
 
         db.execute(
             update(Hook)
-            .where(Hook.id.in_([hook.id for hook in hooks]))
+            .where(Hook.id.in_([check.hook_id for check in checks]))
             .values(next_run_at=func.now() + HOOK_INTERVAL)
         )
-        return len(hooks)
+
+    return sum(hook_queue.put(check) for check in checks)
 
 
 def create_scheduler() -> BackgroundScheduler:

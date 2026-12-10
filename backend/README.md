@@ -24,21 +24,22 @@ Code is organised by domain: `app/core/` (database, shared code), `app/models/` 
 
 ## Scheduler
 
-The hook scheduler (`app/modules/hooks/scheduler.py`) runs inside the API process, with [APScheduler](https://apscheduler.readthedocs.io/en/3.x/) 3.x. The FastAPI lifespan in `app/main.py` starts it with the server and stops it on shutdown, so there is no separate process or container.
+The hook scheduler (`app/scheduler.py`) runs inside the API process, with [APScheduler](https://apscheduler.readthedocs.io/en/3.x/) 3.x. The FastAPI lifespan in `app/main.py` starts it with the server and stops it on shutdown, so there is no separate process or container.
 
-Every 5 seconds, `schedule_due_hooks()` runs in one transaction:
+Every 5 seconds, `schedule_due_hooks()`:
 
-1. selects the enabled hooks whose `next_run_at` has passed (`FOR UPDATE SKIP LOCKED`);
-2. inserts one `hook` job per hook into `jobs`. The unique index `uq_jobs_pending_hook` skips a hook that already has a queued or running job;
-3. moves each hook's `next_run_at` one minute ahead.
+1. selects the enabled hooks whose `next_run_at` has passed (`FOR UPDATE SKIP LOCKED`), and moves their `next_run_at` one minute ahead, in one transaction;
+2. after the commit, puts one `HookCheck` per hook in the in-memory queue `hook_queue` (`app/hook_queue.py`).
 
-The settings (`TICK_SECONDS`, `HOOK_INTERVAL`, `BATCH_SIZE`) are constants at the top of the file. APScheduler runs the job in a thread (`BackgroundScheduler`), so the synchronous database calls do not block the API. A pass never overlaps the previous one (`max_instances=1`). If a pass fails (for example, migrations not applied yet), APScheduler logs the error and the next tick retries.
+The queue is a thread-safe FIFO that holds each hook at most once: a hook stays pending from `put()` until a worker calls `done()`, so a hook whose check is still waiting or running is not queued again. Workers take checks with `hook_queue.get(timeout=...)`.
 
-Running several API processes (Uvicorn workers or replicas) starts one scheduler per process. This is safe: row locks and the unique index stop a hook from being queued twice.
+The queue lives in memory: checks still waiting when the API stops are lost. They are not retried, but each hook comes back at its next `next_run_at`. Each API process (Uvicorn workers or replicas) has its own scheduler and its own queue. The row locks stop two processes from taking the same hook in the same pass.
+
+The settings (`TICK_SECONDS`, `HOOK_INTERVAL`, `BATCH_SIZE`) are constants at the top of `app/scheduler.py`. APScheduler runs the job in a thread (`BackgroundScheduler`), so the synchronous database calls do not block the API. A pass never overlaps the previous one (`max_instances=1`). If a pass fails (for example, migrations not applied yet), APScheduler logs the error and the next tick retries.
 
 The tests create `TestClient(app)` without `with`, so the lifespan, and the scheduler, do not run in tests.
 
-Workers are not written yet: jobs stay in `jobs`, so each hook gets at most one job. A worker must delete a job from `jobs` once it is finished.
+Workers are not written yet: checks stay in the queue, so each hook gets at most one pending check. A worker must call `hook_queue.done(check)` once a check is finished.
 
 ## Database
 

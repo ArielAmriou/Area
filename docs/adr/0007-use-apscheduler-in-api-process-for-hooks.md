@@ -7,7 +7,7 @@
 
 ## Context and problem
 
-Hooks (workflow triggers: timers, new email, new file, ...) must be checked regularly, even with no client open. The scheduling pass is short: it reads the due rows of the `hooks` table, inserts one job per hook into `jobs`, and moves each hook's `next_run_at` forward, all in one transaction.
+Hooks (workflow triggers: timers, new email, new file, ...) must be checked regularly, even with no client open. The scheduling pass is short: it reads the due rows of the `hooks` table and moves their `next_run_at` forward in one transaction, then puts one check per hook in an in-memory queue (`app/hook_queue.py`) consumed by the workers.
 
 A first version ran this pass in its own process, with its own `main()` loop and its own Docker Compose service. The code architecture ([docs/architecture.pdf](../architecture.pdf)) puts everything in one FastAPI deployable, with "APScheduler polling" in the `hooks` module. [ADR-0001](0001-use-python-fastapi-backend-stack.md) listed APScheduler as a proposal still to confirm.
 
@@ -37,26 +37,28 @@ A first version ran this pass in its own process, with its own `main()` loop and
 
 ## Decision
 
-We choose **option 1: APScheduler 3.x (`BackgroundScheduler`) inside the API process**, pinned to `>=3.11,<4` (4.0 has a different API). It runs `schedule_due_hooks()` every 5 seconds (`app/modules/hooks/scheduler.py`), started and stopped by the lifespan in `app/main.py`.
+We choose **option 1: APScheduler 3.x (`BackgroundScheduler`) inside the API process**, pinned to `>=3.11,<4` (4.0 has a different API). It runs `schedule_due_hooks()` every 5 seconds (`app/scheduler.py`), started and stopped by the lifespan in `app/main.py`.
 
 ## Consequences
 
 ### Positive
 
 - One process and one container for the backend, as in the code architecture.
-- Several API processes are safe: `FOR UPDATE SKIP LOCKED` and the unique index `uq_jobs_pending_hook` stop a hook from being queued twice.
+- Several API processes are safe: `FOR UPDATE SKIP LOCKED` and the `next_run_at` update stop two processes from taking the same hook in the same pass. Inside a process, the queue holds each hook at most once.
 - The scheduler restarts with the API, with no extra service to monitor.
 
 ### Negative
 
 - With N API processes, the pass runs N times every tick. The extra passes find nothing to do, but still query the database.
-- If the API is down, no hook is scheduled.
+- If the API is down, no hook is scheduled. Checks still in the in-memory queue when the API stops are lost: they are not retried, but each hook comes back at its next `next_run_at`.
+- Each API process has its own queue, so the work is not shared between processes: a busy process cannot hand checks over to an idle one.
 - APScheduler 3.x is untyped: `apscheduler.*` is excluded from mypy's import checks.
 - The tests do not run the lifespan (`TestClient(app)` without `with`). A test that uses `with TestClient(app)` starts the scheduler, which needs a database.
 
 ### Neutral
 
-- The workers that execute the jobs are not decided by this ADR.
+- The workers that consume the queue are not decided by this ADR.
+- The queue was first a PostgreSQL `jobs` table; it was replaced by the in-memory queue, and the table is dropped by the migration `f1a2b3c4d5e6`.
 - If a single scheduler is needed later (many replicas), a PostgreSQL advisory lock can guard `schedule_due_hooks()`.
 
 ## Links

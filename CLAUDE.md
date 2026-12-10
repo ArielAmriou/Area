@@ -38,7 +38,7 @@ AREA is an automation platform (like IFTTT / Zapier): users connect third-party 
 
 Only part of this stack is installed yet. A library listed here but missing from `pyproject.toml` / `package.json` still needs the user's approval before being added (see "Dependencies and tools").
 
-Hook scheduler: APScheduler 3.x inside the API process, started by the FastAPI lifespan (`app/modules/hooks/scheduler.py`, [ADR-0007](docs/adr/0007-use-apscheduler-in-api-process-for-hooks.md)). The worker layer that executes the jobs is not decided yet: do not pick one without asking.
+Hook scheduler: APScheduler 3.x inside the API process, started by the FastAPI lifespan (`app/scheduler.py`, [ADR-0007](docs/adr/0007-use-apscheduler-in-api-process-for-hooks.md)). It puts due hooks in an in-memory queue (`app/hook_queue.py`); there is no `jobs` table. The workers that consume the queue are not decided yet: do not pick a design without asking.
 
 ## Commands
 
