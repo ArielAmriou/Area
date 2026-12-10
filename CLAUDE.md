@@ -25,7 +25,7 @@ AREA is an automation platform (like IFTTT / Zapier): users connect third-party 
 
 | Part | Stack | Package manager |
 | ---- | ----- | --------------- |
-| Server | Python 3.14, FastAPI, Pydantic v2, httpx (`AsyncClient`), Uvicorn | uv |
+| Server | Python 3.14, FastAPI, Pydantic v2, httpx (`AsyncClient`), Uvicorn, APScheduler 3 | uv |
 | Server auth | `fastapi.security`, PyJWT, pwdlib (Argon2), Authlib (OIDC / OAuth2) | |
 | Persistence | PostgreSQL 17, SQLAlchemy 2 async + asyncpg, Alembic | |
 | Server tooling | pytest, Schemathesis, Ruff, mypy, pip-audit | |
@@ -38,7 +38,7 @@ AREA is an automation platform (like IFTTT / Zapier): users connect third-party 
 
 Only part of this stack is installed yet. A library listed here but missing from `pyproject.toml` / `package.json` still needs the user's approval before being added (see "Dependencies and tools").
 
-Not decided yet: the background job / scheduler layer of the server. Do not pick one without asking.
+Hook scheduler: APScheduler 3.x inside the API process, started by the FastAPI lifespan (`app/modules/hooks/scheduler.py`, [ADR-0007](docs/adr/0007-use-apscheduler-in-api-process-for-hooks.md)). The worker layer that executes the jobs is not decided yet: do not pick one without asking.
 
 ## Commands
 

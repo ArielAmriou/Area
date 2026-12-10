@@ -15,6 +15,7 @@ The detailed evidence (POCs, scoring grids, logs) lives in the spikes under [`sp
 | [0004](0004-use-github-projects-and-kanban-for-organisation.md) | Use GitHub Projects and Kanban to organise the project | organisation | Accepted | 2026-11-30 |
 | [0005](0005-use-github-for-versioning.md) | Use GitHub, GitHub Flow and Conventional Commits for versioning | versioning | Accepted | 2026-12-01 |
 | [0006](0006-use-react-native-expo-mobile-client-stack.md) | Use React Native, Expo and TypeScript as the mobile client stack | frontend (mobile) | Accepted | 2026-12-01 |
+| [0007](0007-use-apscheduler-in-api-process-for-hooks.md) | Use APScheduler inside the API process to schedule hook checks | backend | Proposed | 2026-12-10 |
 
 ## Statuses
 

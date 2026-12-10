@@ -48,33 +48,6 @@ services:
         uv run alembic upgrade head
         uv run fastapi dev --host 0.0.0.0 --port ${BACKEND_PORT:-8000}
 
-  scheduler:
-    image: ghcr.io/astral-sh/uv:python3.14-bookworm-slim
-    container_name: scheduler-area
-    depends_on:
-      db:
-        condition: service_healthy
-      backend:
-        condition: service_started
-    restart: unless-stopped
-    networks:
-      - areanet
-    env_file:
-      - .env
-    environment:
-      UV_PROJECT_ENVIRONMENT: /opt/venv
-      PYTHONDONTWRITEBYTECODE: 1
-    volumes:
-      - ./backend/:/apps/backend
-    command:
-      - /bin/bash
-      - -c
-      - |
-        set -e
-        cd /apps/backend/
-        uv sync --frozen
-        exec uv run python -m app.scheduler
-
   web:
     image: oven/bun:1
     container_name: web-area

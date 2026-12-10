@@ -48,14 +48,13 @@ The first start takes a few minutes (images download and dependency install). Th
 | Service | Container | URL |
 | ------- | --------- | --- |
 | Backend | `backend-area` | http://localhost:8000 (API docs: http://localhost:8000/docs) |
-| Scheduler | `scheduler-area` | — (background process, no port) |
 | Web client | `web-area` | http://localhost:5173 |
 | Mobile client (Expo dev server) | `mobile-area` | `exp://<REACT_NATIVE_PACKAGER_HOSTNAME>:8081` |
 | Database | `postgres-area` | `localhost:5432` |
 
 **Open the mobile app:** install [Expo Go](https://expo.dev/go) on your phone, connect it to the same Wi-Fi as your computer, run `docker compose logs mobile` and scan the QR code.
 
-The source code is mounted in the containers: saving a file reloads the backend, the web client and the mobile app automatically. The scheduler does not reload: run `docker compose restart scheduler` after changing its code.
+The source code is mounted in the containers: saving a file reloads the backend, the web client and the mobile app automatically.
 
 ### Useful commands
 
@@ -75,7 +74,7 @@ docker compose down -v             # same, and also delete the database data
 
 ### 3.1 Run only some containers
 
-Service names: `db`, `backend`, `scheduler`, `web`, `mobile`.
+Service names: `db`, `backend`, `web`, `mobile`.
 
 ```bash
 docker compose up -d backend           # backend (and the database it depends on)
@@ -84,7 +83,7 @@ docker compose up -d db                # only the database
 docker compose stop mobile             # stop one service, leave the others running
 ```
 
-`depends_on` starts the services a service needs: `backend` starts `db`, and `scheduler`, `web` and `mobile` start `backend` (and so `db`). Add `--no-deps` to start a service alone.
+`depends_on` starts the services a service needs: `backend` starts `db`, and `web` and `mobile` start `backend` (and so `db`). Add `--no-deps` to start a service alone.
 
 After changing `.env`, recreate the service so it reads the new values: `docker compose up -d <service>`.
 
@@ -102,7 +101,6 @@ Each service can also run directly on your computer with its own package manager
 cd backend
 uv sync                 # create .venv and install the dependencies
 uv run fastapi dev      # http://127.0.0.1:8000, reloads on save
-uv run python -m app.scheduler   # the scheduler, in another terminal
 ```
 
 Need the database? Start only that container: `docker compose up -d db` (reachable on `localhost:5432`).

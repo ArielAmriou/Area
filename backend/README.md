@@ -10,7 +10,6 @@ Stack choices: [spikes/backend/DECISION.md](../spikes/backend/DECISION.md) and [
 uv sync                  # install dependencies (creates .venv)
 uv run fastapi dev       # dev server with auto-reload on http://127.0.0.1:8000
 uv run fastapi run       # production server
-uv run python -m app.scheduler   # scheduler (background process)
 uv run pytest            # tests
 uv run ruff check        # lint
 uv run ruff format       # format
@@ -25,17 +24,19 @@ Code is organised by domain: `app/core/` (database, shared code), `app/models/` 
 
 ## Scheduler
 
-`app/scheduler.py` runs as its own process (the `scheduler` service in docker compose), separate from the API.
+The hook scheduler (`app/modules/hooks/scheduler.py`) runs inside the API process, with [APScheduler](https://apscheduler.readthedocs.io/en/3.x/) 3.x. The FastAPI lifespan in `app/main.py` starts it with the server and stops it on shutdown, so there is no separate process or container.
 
-Every 5 seconds, in one transaction, it:
+Every 5 seconds, `schedule_due_hooks()` runs in one transaction:
 
 1. selects the enabled hooks whose `next_run_at` has passed (`FOR UPDATE SKIP LOCKED`);
 2. inserts one `hook` job per hook into `jobs`. The unique index `uq_jobs_pending_hook` skips a hook that already has a queued or running job;
 3. moves each hook's `next_run_at` one minute ahead.
 
-The settings (`TICK_SECONDS`, `HOOK_INTERVAL`, `BATCH_SIZE`) are constants at the top of the file. If a pass fails (for example, migrations not applied yet), the error is logged and the next tick retries.
+The settings (`TICK_SECONDS`, `HOOK_INTERVAL`, `BATCH_SIZE`) are constants at the top of the file. APScheduler runs the job in a thread (`BackgroundScheduler`), so the synchronous database calls do not block the API. A pass never overlaps the previous one (`max_instances=1`). If a pass fails (for example, migrations not applied yet), APScheduler logs the error and the next tick retries.
 
-The scheduler does not reload on save: after changing its code, run `docker compose restart scheduler`. Logs: `docker compose logs -f scheduler`.
+Running several API processes (Uvicorn workers or replicas) starts one scheduler per process. This is safe: row locks and the unique index stop a hook from being queued twice.
+
+The tests create `TestClient(app)` without `with`, so the lifespan, and the scheduler, do not run in tests.
 
 Workers are not written yet: jobs stay in `jobs`, so each hook gets at most one job. A worker must delete a job from `jobs` once it is finished.
 
