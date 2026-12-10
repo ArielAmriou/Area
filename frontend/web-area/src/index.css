@@ -24,12 +24,18 @@
   --border: #d9dad6;
   --separator: #d9dad6;
 
-  /* Inputs: a visible 1px border, 10px radius. */
+  /* "Signal" identity: hard 2px ink edges and offset ink shadows. */
+  --edge: var(--foreground);
+  /* Page title highlighter band: where the yellow starts and stops, top to bottom. */
+  --highlight-top: 58%;
+  --highlight-bottom: 92%;
+
+  /* Inputs: 2px ink border, 10px radius. */
   --field-background: #ffffff;
   --field-foreground: var(--foreground);
   --field-placeholder: var(--muted);
-  --field-border: #8a8f98;
-  --field-border-width: 1px;
+  --field-border: var(--edge);
+  --field-border-width: 2px;
   --field-radius: 10px;
 
   /* Brand yellow: logo tile and highlights only. */
@@ -51,8 +57,11 @@
   --danger-foreground: #3d1714;
   --border: #33373e;
   --separator: #33373e;
+  --edge: var(--foreground);
+  --highlight-top: 82%;
+  --highlight-bottom: 96%;
   --field-background: #1b1e23;
-  --field-border: #8a909b;
+  --field-border: var(--edge);
   --sunken: #0b0c0e;
 }
 
@@ -60,6 +69,19 @@
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
   --color-sunken: var(--sunken);
+  --color-edge: var(--edge);
+  --shadow-edge-sm: 3px 3px 0 var(--edge);
+  --shadow-edge: 5px 5px 0 var(--edge);
+}
+
+/* Page title (h1) on a yellow highlighter band. */
+@utility title-highlight {
+  background: linear-gradient(
+    transparent var(--highlight-top),
+    var(--brand) var(--highlight-top),
+    var(--brand) var(--highlight-bottom),
+    transparent var(--highlight-bottom)
+  );
 }
 
 body {

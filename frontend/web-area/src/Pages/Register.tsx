@@ -47,7 +47,7 @@ function Register() {
     <AuthLayout title="Create an account">
       <Button
         fullWidth
-        className="h-12 rounded-[10px] border-field-border text-sm font-semibold"
+        className="h-12 rounded-[10px] border-2 border-edge text-sm font-semibold"
         variant="outline"
         onPress={() => {
           // TODO: start the Google OAuth flow once the server exposes it.
@@ -81,7 +81,12 @@ function Register() {
           }}
         />
 
-        <Button fullWidth className="h-12 rounded-[10px] text-sm font-semibold" isPending={isPending} type="submit">
+        <Button
+          fullWidth
+          className="h-12 rounded-[10px] border-2 border-edge bg-brand text-sm font-semibold text-brand-foreground shadow-edge-sm hover:brightness-94"
+          isPending={isPending}
+          type="submit"
+        >
           Create my account
         </Button>
       </Form>
