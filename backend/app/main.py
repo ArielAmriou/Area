@@ -5,8 +5,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .core.scheduler import create_scheduler
 from .modules import health
-from .scheduler import create_scheduler
 
 CORS_ORIGINS = [
     origin.strip()

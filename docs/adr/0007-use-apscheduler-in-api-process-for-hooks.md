@@ -7,7 +7,7 @@
 
 ## Context and problem
 
-Hooks (workflow triggers: timers, new email, new file, ...) must be checked regularly, even with no client open. The scheduling pass is short: it reads the due rows of the `hooks` table and moves their `next_run_at` forward in one transaction, then puts one check per hook in an in-memory queue (`app/hook_queue.py`) consumed by the workers.
+Hooks (workflow triggers: timers, new email, new file, ...) must be checked regularly, even with no client open. The scheduling pass is short: it reads the due rows of the `hooks` table and moves their `next_run_at` forward in one transaction, then puts one check per hook in an in-memory queue (`app/modules/hooks/hook_queue.py`) consumed by the workers.
 
 A first version ran this pass in its own process, with its own `main()` loop and its own Docker Compose service. The code architecture ([docs/architecture.pdf](../architecture.pdf)) puts everything in one FastAPI deployable, with "APScheduler polling" in the `hooks` module. [ADR-0001](0001-use-python-fastapi-backend-stack.md) listed APScheduler as a proposal still to confirm.
 
@@ -37,7 +37,7 @@ A first version ran this pass in its own process, with its own `main()` loop and
 
 ## Decision
 
-We choose **option 1: APScheduler 3.x (`BackgroundScheduler`) inside the API process**, pinned to `>=3.11,<4` (4.0 has a different API). It runs `schedule_due_hooks()` every 5 seconds (`app/scheduler.py`), started and stopped by the lifespan in `app/main.py`.
+We choose **option 1: APScheduler 3.x (`BackgroundScheduler`) inside the API process**, pinned to `>=3.11,<4` (4.0 has a different API). It runs `schedule_due_hooks()` (`app/modules/hooks/service.py`) every 5 seconds (`app/core/scheduler.py`), started and stopped by the lifespan in `app/main.py`.
 
 ## Consequences
 
