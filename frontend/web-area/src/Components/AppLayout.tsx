@@ -10,7 +10,6 @@ const navItems: { to: string; label: string; icon: IconName }[] = [
 ];
 
 type AppLayoutProps = {
-  /** Shown in the avatar, such as "CM". */
   initials: string;
   /** Narrower main column, for pages with little content. */
   narrow?: boolean;

@@ -3,12 +3,14 @@ import App from "./Pages/App";
 import Home from "./Pages/Home";
 import Login from "./Pages/Login";
 import Register from "./Pages/Register";
+import Services from "./Pages/Services";
 
 const routes: { [route: string] : React.JSX.Element; } = {
     "/": <Home/>,
     "/status": <App/>,
     "/login": <Login/>,
-    "/register": <Register/>
+    "/register": <Register/>,
+    "/services": <Services/>
 };
 
 function Router() {

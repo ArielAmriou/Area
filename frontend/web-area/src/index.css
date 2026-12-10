@@ -24,6 +24,12 @@
   --warning: #7a4d00;
   --warning-foreground: #ffffff;
 
+  /* Pale fills of alerts and highlighted rows (HeroUI would mix them from the colors above). */
+  --accent-soft: #e6eefc;
+  --danger-soft: #fdecea;
+  --success-soft: #e0f2f5;
+  --warning-soft: #fff3d6;
+
   /* Gray outline of controls in their "off" state (switch track). */
   --stroke: #8a8f98;
 
@@ -73,6 +79,10 @@
   --success-foreground: #10313a;
   --warning: #ffc95c;
   --warning-foreground: #3a2a06;
+  --accent-soft: #1c2a47;
+  --danger-soft: #3d1714;
+  --success-soft: #10313a;
+  --warning-soft: #3a2a06;
   --stroke: #8a909b;
   --bar: #0b0c0e;
   --border: #33373e;
