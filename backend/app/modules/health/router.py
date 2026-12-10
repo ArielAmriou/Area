@@ -1,3 +1,11 @@
+#
+# EPITECH PROJECT, 2026
+# Projects
+# File description:
+# health.py
+#
+
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response, status
@@ -5,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from ..database import get_db
+from app.core.database import get_db
 
 router = APIRouter(tags=["health"])
 

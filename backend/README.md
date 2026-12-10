@@ -4,6 +4,45 @@ AREA application server: Python + FastAPI, managed with [uv](https://docs.astral
 
 Stack choices: [spikes/backend/DECISION.md](../spikes/backend/DECISION.md) and [ADR-0001](../docs/adr/0001-use-python-fastapi-backend-stack.md).
 
+## Setup
+
+All configuration lives in the `.env` file at the **repository root** (not in `backend/`).
+
+1. From the repository root, create your `.env` from the example:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Generate a secret for signing tokens and set it as `SECRET_KEY` in `.env`:
+
+   ```bash
+   python -c "import secrets; print(secrets.token_hex(48))"
+   ```
+
+   It must be at least 48 characters long (HS384), otherwise the backend refuses to start.
+   Each environment (dev, prod) must use its own `SECRET_KEY`. Changing it invalidates all existing tokens.
+
+3. Start the backend, from the repository root:
+
+   ```bash
+   docker compose up backend
+   ```
+
+   This starts the `db` container, applies the migrations and serves the API on http://localhost:8000 with auto-reload.
+
+### Running the backend outside Docker
+
+Docker compose passes the root `.env` to the backend container. Outside Docker, nothing loads it for you: the settings only read environment variables (and a `.env` in the current directory, which `backend/` does not have). Export the variables first:
+
+```bash
+docker compose up -d db                 # from the repository root: database only
+cd backend
+uv sync
+set -a; . ../.env; set +a; export POSTGRES_HOST=localhost
+uv run fastapi dev
+```
+
 ## Scripts
 
 ```bash
@@ -20,11 +59,11 @@ API docs: `/docs` (Swagger UI), `/redoc` (Redoc), `/openapi.json`.
 
 Add a dependency with `uv add <package>` (`uv add --dev <package>` for dev tools).
 
-Routes are declared with `APIRouter` in `app/routers/` and registered in `app/main.py` with `app.include_router()`.
+Code is organised by domain: `app/core/` (database, shared code), `app/models/` (all database tables) and `app/modules/<domain>/` (router, services of one domain). Routes are declared with `APIRouter` in `app/modules/<domain>/router.py`, exposed by the module's `__init__.py`, and registered in `app/main.py` with `app.include_router()`.
 
 ## Database
 
-PostgreSQL runs in the `db` container. The connection (`app/database.py`) is built from the `POSTGRES_*` variables in the root `.env`.
+PostgreSQL runs in the `db` container. The connection (`app/core/database.py`) is built from the `POSTGRES_*` variables in the root `.env`, read and validated by `app/core/config.py`. `POSTGRES_PASSWORD` is required.
 `POSTGRES_HOST=db` works inside docker compose; to run commands from your machine, use `POSTGRES_HOST=localhost`.
 
 ## Migrations
@@ -43,12 +82,12 @@ Or run the same commands inside the backend container: `docker compose exec back
 
 ### Make a migration
 
-1. Create or change a model in `app/models/`. Models inherit from `Base` (`app/database.py`):
+1. Create or change a model in `app/models/`, one file per table. Models inherit from `Base` (`app/core/database.py`):
 
    ```python
    from sqlalchemy.orm import Mapped, mapped_column
 
-   from app.database import Base
+   from app.core.database import Base
 
 
    class User(Base):
@@ -58,10 +97,10 @@ Or run the same commands inside the backend container: `docker compose exec back
        email: Mapped[str] = mapped_column(unique=True)
    ```
 
-2. For a new model file, import it in `app/models/__init__.py` (otherwise Alembic doesn't see it):
+2. For a new model, import it in `app/models/__init__.py` (otherwise Alembic doesn't see it):
 
    ```python
-   from .user import User as User
+   from app.models.user import User
    ```
 
 3. Generate the migration. Alembic compares the models with the database:
@@ -84,4 +123,98 @@ uv run alembic upgrade head      # apply all pending migrations (docker compose 
 uv run alembic downgrade -1      # undo the last migration
 uv run alembic current           # migration the database is at
 uv run alembic history           # list all migrations
+uv run alembic check             # fail if the models changed without a migration
 ```
+
+### Migrations in CI
+
+The pytest tests build their database from the models, not from the migrations. The `migrations` job in `.github/workflows/test.yml` tests the migrations on a throwaway PostgreSQL: it runs `alembic upgrade head`, then `alembic check`, then `alembic downgrade base`. It fails if a migration crashes, if a model changed without a migration, or if a downgrade is broken.
+
+## Authentication
+
+Users register with an email and a password, then log in to get a JWT access token (OAuth2 password flow with a Bearer token).
+
+| Route | Request | Responses |
+|---|---|---|
+| `POST /auth/register` | JSON: `{"email": "...", "password": "..."}` | `201` the created user (`id`, `email`, `is_active`, `is_superuser`, `created_at`)<br>`409` email already registered<br>`422` invalid body |
+| `POST /auth/login` | Form data: `username` (the **email**), `password` | `200` `{"access_token": "...", "token_type": "bearer"}`<br>`401` wrong email or password, or inactive account |
+
+- **Email**: must be a valid address (at most 254 characters). Emails are case-insensitive: they are stored in lowercase, so `Alice@example.com` and `alice@example.com` are the same account, at registration and at login.
+- **Password**: 8 to 128 characters. Only its hash is stored (`pwdlib`), it is never returned.
+- **Login field name**: the OAuth2 standard calls the field `username`, but it holds the user's email.
+- **Inactive accounts** (`is_active = false`) cannot log in.
+
+### Using the token
+
+Send it in the `Authorization` header of each request:
+
+```
+Authorization: Bearer <access_token>
+```
+
+The token is signed with `SECRET_KEY` (HS384) and expires after `ACCESS_TOKEN_EXPIRE_MINUTES` (default: 30). There is no refresh token or logout yet: once it expires, log in again.
+
+In Swagger (`/docs`), click **Authorize**, enter your email in `username` and your password: Swagger logs in and adds the header to every request.
+
+With curl:
+
+```bash
+curl -X POST http://localhost:8000/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"email": "alice@example.com", "password": "correct-horse"}'
+
+curl -X POST http://localhost:8000/auth/login \
+  -d 'username=alice@example.com&password=correct-horse'
+```
+
+### Protecting a route
+
+Add a `CurrentUser` parameter (`app/dependencies.py`). FastAPI checks the token and passes the logged-in user, or answers `401` if the token is missing, invalid or expired, or the account is inactive:
+
+```python
+from ..dependencies import CurrentUser
+
+
+@router.get("/something")
+def read_something(current_user: CurrentUser) -> ...: ...
+```
+
+For an admin-only route, use `CurrentSuperuser` instead. It does the same checks, then answers `403` if the user is not an admin:
+
+```python
+from ..dependencies import CurrentSuperuser
+
+
+@router.get("/admin-thing")
+def read_admin_thing(admin: CurrentSuperuser) -> ...: ...
+```
+
+### Admins
+
+A user is an admin when `is_superuser` is `true`. New accounts are never admins, and the API cannot make anyone an admin: `UserCreate` has no `is_superuser` field, so it cannot be set at registration.
+
+Admin-only routes:
+
+| Route | Responses |
+|---|---|
+| `GET /users/?skip=0&limit=100` | `200` list of users, ordered by `id` (`limit` between 1 and 100)<br>`401` not logged in<br>`403` not an admin |
+
+To make an existing user an admin, update the database directly, from the repository root:
+
+```bash
+docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE users SET is_superuser = true WHERE email = '\''alice@example.com'\'';"'
+```
+
+The change applies to the user's next request, no new login needed.
+
+### Where the code lives
+
+| File | Content |
+|---|---|
+| `app/routers/auth.py` | `/auth/register` and `/auth/login` routes |
+| `app/routers/users.py` | `/users/me` and the admin-only `GET /users/` |
+| `app/core/security.py` | password hashing, JWT creation and decoding |
+| `app/core/config.py` | `SECRET_KEY`, `ACCESS_TOKEN_EXPIRE_MINUTES`, algorithm |
+| `app/dependencies.py` | `CurrentUser`, `CurrentSuperuser` and `DbSession` dependencies |
+| `app/schemas/users.py` | `UserCreate` (request body) and `UserRead` (response) |
+| `app/models/user.py` | `User` database model |
