@@ -65,6 +65,7 @@ Everything: `docker compose up -d` (backend on :8000, API docs on `/docs`, web o
 - Type every parameter and request body with Pydantic so it is validated and appears in the OpenAPI schema.
 - Use async code end to end: `httpx.AsyncClient` for outbound calls, async SQLAlchemy sessions. Never call blocking libraries (such as `requests`) from a route.
 - Every schema change goes through an Alembic migration.
+- Models live in `app/models/`; queries live in the module that owns the table, in `app/modules/<module>/repository.py`. Only that module queries its tables: other code calls the functions exported by the module's `__init__.py` (`from app.modules.hooks import get_due_hooks`). Repository functions take the session (`db: Session`) as a parameter; the caller opens and commits the transaction. Link modules through ids (e.g. `user_id`), not joins on another module's tables.
 - Hash passwords with Argon2. Encrypt third-party OAuth tokens before storing them.
 
 ### Clients (web and mobile)

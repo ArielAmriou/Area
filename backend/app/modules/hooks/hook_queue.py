@@ -1,10 +1,3 @@
-"""In-memory queue of hooks waiting to be checked.
-
-The scheduler (app/scheduler.py) puts due hooks in it, and the workers take
-them out. It lives in the API process: its content is lost when the process
-stops, and each API process has its own queue.
-"""
-
 import queue
 import threading
 from dataclasses import dataclass
