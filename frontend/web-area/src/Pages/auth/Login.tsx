@@ -1,13 +1,13 @@
 import { useState, type SyntheticEvent } from "react";
 import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { Link as RouterLink, useNavigate } from "react-router";
-import { login } from "../auth";
-import AuthLayout from "../Components/AuthLayout";
-import FormAlert from "../Components/FormAlert";
-import GoogleIcon from "../Components/GoogleIcon";
-import OrDivider from "../Components/OrDivider";
-import PasswordField from "../Components/PasswordField";
-import { primaryButton, secondaryButton } from "../Components/styles";
+import { login } from "../../auth";
+import AuthLayout from "../../Components/layout/AuthLayout";
+import FormAlert from "../../Components/form/FormAlert";
+import GoogleIcon from "../../Components/ui/GoogleIcon";
+import OrDivider from "../../Components/form/OrDivider";
+import PasswordField from "../../Components/form/PasswordField";
+import { primaryButton, secondaryButton } from "../../Components/ui/styles";
 
 function Login() {
   const navigate = useNavigate();

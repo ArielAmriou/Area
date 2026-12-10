@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Logo from "./Logo";
-import { pageTitle, surface } from "./styles";
+import { pageTitle, surface } from "../ui/styles";
 
 type AuthLayoutProps = {
   title: string;

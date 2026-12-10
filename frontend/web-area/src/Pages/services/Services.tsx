@@ -1,10 +1,10 @@
 import { Button } from "@heroui/react";
-import AppLayout from "../Components/AppLayout";
-import Icon, { type IconName } from "../Components/Icon";
-import { Tile } from "../Components/ServiceFlow";
-import { iconButton, pageTitle, primaryButton, secondaryButton, surface } from "../Components/styles";
-import { exampleServices, exampleServicesWarning, type Service, type ServiceState } from "../exampleServices";
-import { initialsOf, useCurrentUser } from "../useCurrentUser";
+import AppLayout from "../../Components/layout/AppLayout";
+import Icon, { type IconName } from "../../Components/ui/Icon";
+import { Tile } from "../../Components/automations/ServiceFlow";
+import { iconButton, pageTitle, primaryButton, secondaryButton, surface } from "../../Components/ui/styles";
+import { exampleServices, exampleServicesWarning, type Service, type ServiceState } from "../../exampleServices";
+import { initialsOf, useCurrentUser } from "../../useCurrentUser";
 
 const stateStyle: Record<ServiceState, { icon: IconName; color: string; label: string }> = {
   connected: { icon: "success", color: "text-success", label: "Connected" },

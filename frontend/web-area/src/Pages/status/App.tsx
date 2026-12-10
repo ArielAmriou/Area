@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { API_URL, getHealth } from '../api'
+import { API_URL, getHealth } from '../../api'
 
 function App() {
   const [backend, setBackend] = useState('checking...')

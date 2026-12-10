@@ -1,6 +1,6 @@
 // Example data for the home page while the server has no automations API.
 // Remove it once the list comes from the server through the generated client.
-import type { FlowStep } from "./Components/ServiceFlow";
+import type { FlowStep } from "./Components/automations/ServiceFlow";
 
 export type AutomationStatus = "failed" | "retrying" | "succeeded" | "scheduled";
 

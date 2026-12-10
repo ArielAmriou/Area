@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Link as RouterLink } from "react-router";
-import type { Automation, AutomationStatus } from "../exampleAutomations";
-import Icon, { type IconName } from "./Icon";
-import OnOffSwitch from "./OnOffSwitch";
+import type { Automation, AutomationStatus } from "../../exampleAutomations";
+import Icon, { type IconName } from "../ui/Icon";
+import OnOffSwitch from "../ui/OnOffSwitch";
 import ServiceFlow from "./ServiceFlow";
-import { iconButton, surface } from "./styles";
+import { iconButton, surface } from "../ui/styles";
 
 const statusStyle: Record<AutomationStatus | "off", { icon: IconName; color: string }> = {
   failed: { icon: "failed", color: "text-danger" },

@@ -1,6 +1,6 @@
 // Example data for the services page while the server has no services API.
 // Remove it once the list comes from the server through the generated client.
-import type { FlowStep } from "./Components/ServiceFlow";
+import type { FlowStep } from "./Components/automations/ServiceFlow";
 
 /**
  * connected: account linked and working. expired: linked, but the link must be renewed.

@@ -1,4 +1,4 @@
-import Icon from "./Icon";
+import Icon from "../ui/Icon";
 
 /** A service in a flow: its short name ("G", "GD"), or a timer or AI step. */
 export type FlowStep = string | { kind: "timer" | "ai" };

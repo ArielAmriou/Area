@@ -1,8 +1,8 @@
 import { Link as RouterLink } from "react-router";
-import type { Idea } from "../exampleAutomations";
-import Icon from "./Icon";
+import type { Idea } from "../../exampleAutomations";
+import Icon from "../ui/Icon";
 import ServiceFlow from "./ServiceFlow";
-import { primaryButton, surface } from "./styles";
+import { primaryButton, surface } from "../ui/styles";
 
 function DashedTile() {
   return (

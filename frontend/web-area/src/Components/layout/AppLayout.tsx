@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
-import Icon, { type IconName } from "./Icon";
+import Icon, { type IconName } from "../ui/Icon";
 import Logo from "./Logo";
 
 const navItems: { to: string; label: string; icon: IconName }[] = [

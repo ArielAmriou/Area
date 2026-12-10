@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link as RouterLink } from "react-router";
-import AppLayout from "../Components/AppLayout";
-import AutomationList from "../Components/AutomationList";
-import DebugToggle from "../Components/DebugToggle";
-import EmptyAutomations from "../Components/EmptyAutomations";
-import Icon from "../Components/Icon";
-import { pageTitle, primaryButton } from "../Components/styles";
-import { exampleAutomations, ideas } from "../exampleAutomations";
-import { initialsOf, useCurrentUser } from "../useCurrentUser";
+import AppLayout from "../../Components/layout/AppLayout";
+import AutomationList from "../../Components/automations/AutomationList";
+import DebugToggle from "../../Components/layout/DebugToggle";
+import EmptyAutomations from "../../Components/automations/EmptyAutomations";
+import Icon from "../../Components/ui/Icon";
+import { pageTitle, primaryButton } from "../../Components/ui/styles";
+import { exampleAutomations, ideas } from "../../exampleAutomations";
+import { initialsOf, useCurrentUser } from "../../useCurrentUser";
 
 /** Home page: the account's automations (design 3a), or a first-time invitation when there are none (3b). */
 function Home() {
