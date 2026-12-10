@@ -10,6 +10,7 @@ from collections.abc import Sequence
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "46f174b31a23"
@@ -76,4 +77,7 @@ def downgrade() -> None:
     op.drop_table("jobs_archive")
     op.drop_index(op.f("ix_jobs_workflow_id"), table_name="jobs")
     op.drop_table("jobs")
+    # Dropping a table does not drop the enum types it used.
+    postgresql.ENUM(name="job_archive_status").drop(op.get_bind(), checkfirst=True)
+    postgresql.ENUM(name="job_status").drop(op.get_bind(), checkfirst=True)
     # ### end Alembic commands ###
