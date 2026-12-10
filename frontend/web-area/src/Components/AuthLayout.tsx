@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Logo from "./Logo";
+import { pageTitle, surface } from "./styles";
 
 type AuthLayoutProps = {
   title: string;
@@ -13,8 +14,8 @@ function AuthLayout({ title, children }: AuthLayoutProps) {
         <Logo />
       </header>
       <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-16">
-        <div className="flex w-full max-w-110 flex-col gap-6 rounded-[16px] border-2 border-edge bg-surface p-8 shadow-edge">
-          <h1 className="title-highlight w-fit max-w-full px-0.5 text-[40px] leading-11 font-bold tracking-[-0.035em]">{title}</h1>
+        <div className={`${surface} flex w-full max-w-110 flex-col gap-6 p-8 max-sm:p-4`}>
+          <h1 className={pageTitle}>{title}</h1>
           {children}
         </div>
       </main>

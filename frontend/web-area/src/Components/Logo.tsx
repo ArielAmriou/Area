@@ -1,9 +1,9 @@
 import { Link as RouterLink } from "react-router";
 
-function Logo() {
+function Logo({ className = "text-foreground" }: { className?: string }) {
   return (
     <RouterLink
-      className="inline-flex min-h-12 items-center gap-2 text-[21px] font-bold tracking-tight text-foreground no-underline"
+      className={`inline-flex min-h-12 items-center gap-2 text-[21px] font-bold tracking-tight no-underline ${className}`}
       to="/"
     >
       <svg aria-hidden="true" className="size-8 shrink-0" viewBox="0 0 40 40">

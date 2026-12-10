@@ -7,6 +7,7 @@ import FormAlert from "../Components/FormAlert";
 import GoogleIcon from "../Components/GoogleIcon";
 import OrDivider from "../Components/OrDivider";
 import PasswordField from "../Components/PasswordField";
+import { primaryButton, secondaryButton } from "../Components/styles";
 
 function Login() {
   const navigate = useNavigate();
@@ -36,7 +37,7 @@ function Login() {
     <AuthLayout title="Log in">
       <Button
         fullWidth
-        className="h-12 rounded-[10px] border-2 border-edge text-sm font-semibold"
+        className={secondaryButton}
         variant="outline"
         onPress={() => {
           // TODO: start the Google OAuth flow once the server exposes it.
@@ -70,7 +71,7 @@ function Login() {
 
         <Button
           fullWidth
-          className="h-12 rounded-[10px] border-2 border-edge bg-brand text-sm font-semibold text-brand-foreground shadow-edge-sm hover:brightness-94"
+          className={`${primaryButton} w-full`}
           isPending={isPending}
           type="submit"
         >

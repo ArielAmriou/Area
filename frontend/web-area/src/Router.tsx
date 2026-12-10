@@ -1,10 +1,12 @@
 import { BrowserRouter, Routes, Route } from "react-router";
 import App from "./Pages/App";
+import Home from "./Pages/Home";
 import Login from "./Pages/Login";
 import Register from "./Pages/Register";
 
 const routes: { [route: string] : React.JSX.Element; } = {
-    "/": <App/>,
+    "/": <Home/>,
+    "/status": <App/>,
     "/login": <Login/>,
     "/register": <Register/>
 };

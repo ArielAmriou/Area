@@ -19,6 +19,20 @@
 
   --danger: #b42318;
   --danger-foreground: #ffffff;
+  --success: #005f73;
+  --success-foreground: #ffffff;
+  --warning: #7a4d00;
+  --warning-foreground: #ffffff;
+
+  /* Gray outline of controls in their "off" state (switch track). */
+  --stroke: #8a8f98;
+
+  /* Black top bar of signed-in pages (same in light and dark). */
+  --bar: #16181d;
+  --bar-line: #33373e;
+  --bar-ink: #f2f3f5;
+  --bar-muted: #b8bcc4;
+  --bar-hover: #1b1e23;
 
   /* Card outlines and dividers. */
   --border: #d9dad6;
@@ -55,6 +69,12 @@
   --focus: #ffc629;
   --danger: #ff9b8f;
   --danger-foreground: #3d1714;
+  --success: #6fd3e6;
+  --success-foreground: #10313a;
+  --warning: #ffc95c;
+  --warning-foreground: #3a2a06;
+  --stroke: #8a909b;
+  --bar: #0b0c0e;
   --border: #33373e;
   --separator: #33373e;
   --edge: var(--foreground);
@@ -70,6 +90,12 @@
   --color-brand-foreground: var(--brand-foreground);
   --color-sunken: var(--sunken);
   --color-edge: var(--edge);
+  --color-stroke: var(--stroke);
+  --color-bar: var(--bar);
+  --color-bar-line: var(--bar-line);
+  --color-bar-ink: var(--bar-ink);
+  --color-bar-muted: var(--bar-muted);
+  --color-bar-hover: var(--bar-hover);
   --shadow-edge-sm: 3px 3px 0 var(--edge);
   --shadow-edge: 5px 5px 0 var(--edge);
 }
@@ -91,4 +117,55 @@ body {
   font-size: 16px;
   line-height: 24px;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Hint bubble shown on hover and keyboard focus: <a aria-label="Edit" data-tip="Edit">.
+   The same words must be the element's accessible name. */
+@layer components {
+  [data-tip] {
+    position: relative;
+  }
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    z-index: 30;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, -4px);
+    transition:
+      opacity 150ms,
+      transform 150ms,
+      visibility 150ms;
+  }
+  [data-tip].tip-end::after {
+    left: auto;
+    right: 0;
+    transform: translateY(-4px);
+  }
+  [data-tip]:hover::after,
+  [data-tip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+  }
+  [data-tip].tip-end:hover::after,
+  [data-tip].tip-end:focus-visible::after {
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-tip]::after {
+      transition: none;
+    }
+  }
 }
