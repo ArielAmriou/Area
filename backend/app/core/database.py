@@ -1,3 +1,10 @@
+#
+# EPITECH PROJECT, 2026
+# Projects
+# File description:
+# database.py
+#
+
 from collections.abc import Iterator
 
 from sqlalchemy import URL, create_engine

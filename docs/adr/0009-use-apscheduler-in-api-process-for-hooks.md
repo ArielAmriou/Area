@@ -1,4 +1,4 @@
-# ADR-0007: Use APScheduler inside the API process to schedule hook checks
+# ADR-0009: Use APScheduler inside the API process to schedule hook checks
 
 - **Status:** Proposed
 - **Date:** 2026-12-10
@@ -64,4 +64,4 @@ We choose **option 1: APScheduler 3.x (`BackgroundScheduler`) inside the API pro
 ## Links
 
 - Evidence: [APScheduler 3.x user guide](https://apscheduler.readthedocs.io/en/3.x/userguide.html), [docs/architecture.pdf](../architecture.pdf)
-- Related: [ADR-0001](0001-use-python-fastapi-backend-stack.md), [ADR-0002](0002-use-postgresql-persistence-stack.md)
+- Related: [ADR-0001](0001-use-python-fastapi-backend-stack.md), [ADR-0002](0002-use-postgresql-persistence-stack.md), [ADR-0007](0007-use-modular-monolith-with-workers-backend-architecture.md), [ADR-0008](0008-keep-models-central-and-queries-in-their-module.md)

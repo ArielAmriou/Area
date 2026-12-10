@@ -5,24 +5,30 @@ requires-python = ">=3.14"
 dependencies = [
     "alembic>=1.20.1",
     "apscheduler>=3.11,<4",
+    "email-validator>=2.4.0",
     "fastapi[standard]>=0.165.0",
     "psycopg[binary]>=3.3.9",
+    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
+    "python-multipart>=0.0.34",
     "sqlalchemy>=2.1.9",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
 ]
 
-[tool.mypy]
-plugins = ["pydantic.mypy"]
-
 [tool.fastapi]
 entrypoint = "app.main:app"
+
+[tool.mypy]
+# Teaches mypy how Pydantic models work
+plugins = ["pydantic.mypy"]
 
 # APScheduler 3.x ships no type hints (no py.typed)
 [[tool.mypy.overrides]]

@@ -1,3 +1,11 @@
+#
+# EPITECH PROJECT, 2026
+# Projects
+# File description:
+# health.py
+#
+
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response, status
