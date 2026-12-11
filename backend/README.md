@@ -61,7 +61,7 @@ Add a dependency with `uv add <package>` (`uv add --dev <package>` for dev tools
 
 Code is organised by domain: `app/core/` (database, shared code), `app/models/` (all database tables) and `app/modules/<domain>/` (router, services of one domain). Routes are declared with `APIRouter` in `app/modules/<domain>/router.py`, exposed by the module's `__init__.py`, and registered in `app/main.py` with `app.include_router()`.
 
-To add a REAction to the platform, follow [app/modules/connectors/ADD_AND_RUN_REACTIONS.md](app/modules/connectors/ADD_AND_RUN_REACTIONS.md).
+To add a REAction to the platform, follow [app/modules/connectors/ADD_AND_RUN_REACTIONS.md](../docs/backend/ADD_AND_RUN_REACTIONS.md).
 
 ## Scheduler
 

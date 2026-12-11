@@ -1,7 +1,7 @@
 # Add and run REActions
 
 One folder per third-party service. `registry.py` lists every REAction a workflow can run
-(see [ADR-0010](../../../../docs/adr/0010-dispatch-reactions-through-an-explicit-registry.md)).
+(see [ADR-0010](../adr/0010-dispatch-reactions-through-an-explicit-registry.md)).
 
 ## Add a REAction
 
@@ -56,7 +56,7 @@ REACTIONS = {
 
 - Add a test in `backend/tests/modules/connectors/`, with the outbound call mocked
   (see `test_registry.py`).
-- Add the REAction to [`docs/SERVICES.md`](../../../../docs/SERVICES.md).
+- Add the REAction to [`docs/SERVICES.md`](../SERVICES.md).
 - A new setting goes in `app/core/config.py` and `.env.example`.
 - From `backend/`: `uv run ruff check && uv run mypy app && uv run pytest`.
 

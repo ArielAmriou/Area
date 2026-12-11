@@ -68,5 +68,5 @@ We choose **option 2**, in `backend/app/modules/connectors/registry.py`, because
 
 ## Links
 
-- How to add a REAction: [Add and run REActions](../../backend/app/modules/connectors/ADD_AND_RUN_REACTIONS.md)
+- How to add a REAction: [Add and run REActions](../backend/ADD_AND_RUN_REACTIONS.md)
 - Related: [ADR-0007](0007-use-modular-monolith-with-workers-backend-architecture.md), [ADR-0008](0008-keep-models-central-and-queries-in-their-module.md)
