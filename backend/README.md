@@ -63,6 +63,25 @@ Code is organised by domain: `app/core/` (database, shared code), `app/models/` 
 
 To add a REAction to the platform, follow [app/modules/connectors/ADD_AND_RUN_REACTIONS.md](app/modules/connectors/ADD_AND_RUN_REACTIONS.md).
 
+## Scheduler
+
+The app scheduler (`app/core/scheduler.py`) runs inside the API process, with [APScheduler](https://apscheduler.readthedocs.io/en/3.x/) 3.x. The FastAPI lifespan in `app/main.py` starts it with the server and stops it on shutdown, so there is no separate process or container.
+
+Every 5 seconds, it calls `schedule_due_hooks()` from the hooks module (`app/modules/hooks/service.py`), which:
+
+1. selects the enabled hooks whose `next_run_at` has passed (`FOR UPDATE SKIP LOCKED`), and moves their `next_run_at` one minute ahead, in one transaction;
+2. after the commit, puts one `HookCheck` per hook in the in-memory queue `hook_queue` (`app/modules/hooks/hook_queue.py`).
+
+The queue is a thread-safe FIFO that holds each hook at most once: a hook stays pending from `put()` until a worker calls `done()`, so a hook whose check is still waiting or running is not queued again. Workers take checks with `hook_queue.get(timeout=...)`.
+
+The queue lives in memory: checks still waiting when the API stops are lost. They are not retried, but each hook comes back at its next `next_run_at`. Each API process (Uvicorn workers or replicas) has its own scheduler and its own queue. The row locks stop two processes from taking the same hook in the same pass.
+
+The settings are constants: `TICK_SECONDS` in `app/core/scheduler.py`, `HOOK_INTERVAL` and `BATCH_SIZE` in `app/modules/hooks/service.py`. APScheduler runs the job in a thread (`BackgroundScheduler`), so the synchronous database calls do not block the API. A pass never overlaps the previous one (`max_instances=1`). If a pass fails (for example, migrations not applied yet), APScheduler logs the error and the next tick retries.
+
+The tests create `TestClient(app)` without `with`, so the lifespan, and the scheduler, do not run in tests.
+
+Workers are not written yet: checks stay in the queue, so each hook gets at most one pending check. A worker must call `hook_queue.done(check)` once a check is finished.
+
 ## Database
 
 PostgreSQL runs in the `db` container. The connection (`app/core/database.py`) is built from the `POSTGRES_*` variables in the root `.env`, read and validated by `app/core/config.py`. `POSTGRES_PASSWORD` is required.

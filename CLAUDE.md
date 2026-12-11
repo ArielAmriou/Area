@@ -25,7 +25,7 @@ AREA is an automation platform (like IFTTT / Zapier): users connect third-party 
 
 | Part | Stack | Package manager |
 | ---- | ----- | --------------- |
-| Server | Python 3.14, FastAPI, Pydantic v2, httpx (`AsyncClient`), Uvicorn | uv |
+| Server | Python 3.14, FastAPI, Pydantic v2, httpx (`AsyncClient`), Uvicorn, APScheduler 3 | uv |
 | Server auth | `fastapi.security`, PyJWT, pwdlib (Argon2), Authlib (OIDC / OAuth2) | |
 | Persistence | PostgreSQL 17, SQLAlchemy 2 async + asyncpg, Alembic | |
 | Server tooling | pytest, Schemathesis, Ruff, mypy, pip-audit | |
@@ -38,7 +38,7 @@ AREA is an automation platform (like IFTTT / Zapier): users connect third-party 
 
 Only part of this stack is installed yet. A library listed here but missing from `pyproject.toml` / `package.json` still needs the user's approval before being added (see "Dependencies and tools").
 
-Not decided yet: the background job / scheduler layer of the server. Do not pick one without asking.
+Hook scheduler: APScheduler 3.x inside the API process, started by the FastAPI lifespan (`app/core/scheduler.py`, [ADR-0009](docs/adr/0009-use-apscheduler-in-api-process-for-hooks.md)). It puts due hooks in an in-memory queue (`app/modules/hooks/hook_queue.py`); there is no `jobs` table. The workers that consume the queue are not decided yet: do not pick a design without asking.
 
 ## Commands
 
@@ -65,6 +65,7 @@ Everything: `docker compose up -d` (backend on :8000, API docs on `/docs`, web o
 - Type every parameter and request body with Pydantic so it is validated and appears in the OpenAPI schema.
 - Use async code end to end: `httpx.AsyncClient` for outbound calls, async SQLAlchemy sessions. Never call blocking libraries (such as `requests`) from a route.
 - Every schema change goes through an Alembic migration.
+- Models live in `app/models/`; queries live in the module that owns the table, in `app/modules/<module>/repository.py`. Only that module queries its tables: other code calls the functions exported by the module's `__init__.py` (`from app.modules.hooks import get_due_hooks`). Repository functions take the session (`db: Session`) as a parameter; the caller opens and commits the transaction. Link modules through ids (e.g. `user_id`), not joins on another module's tables.
 - Hash passwords with Argon2. Encrypt third-party OAuth tokens before storing them.
 
 ### Clients (web and mobile)

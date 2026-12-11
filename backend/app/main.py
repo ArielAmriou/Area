@@ -6,10 +6,13 @@
 #
 
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from .core.scheduler import create_scheduler
 from .modules import auth, health, users
 from .modules.connectors import discord
 
@@ -21,7 +24,17 @@ CORS_ORIGINS = [
     if origin.strip()
 ]
 
-app = FastAPI(title="AREA")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Run the hook scheduler for as long as the API runs."""
+    scheduler = create_scheduler()
+    scheduler.start()
+    yield
+    scheduler.shutdown()
+
+
+app = FastAPI(title="AREA", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
