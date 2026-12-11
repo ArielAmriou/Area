@@ -61,6 +61,8 @@ Add a dependency with `uv add <package>` (`uv add --dev <package>` for dev tools
 
 Code is organised by domain: `app/core/` (database, shared code), `app/models/` (all database tables) and `app/modules/<domain>/` (router, services of one domain). Routes are declared with `APIRouter` in `app/modules/<domain>/router.py`, exposed by the module's `__init__.py`, and registered in `app/main.py` with `app.include_router()`.
 
+To add a REAction to the platform, follow [app/modules/connectors/ADD_AND_RUN_REACTIONS.md](app/modules/connectors/ADD_AND_RUN_REACTIONS.md).
+
 ## Database
 
 PostgreSQL runs in the `db` container. The connection (`app/core/database.py`) is built from the `POSTGRES_*` variables in the root `.env`, read and validated by `app/core/config.py`. `POSTGRES_PASSWORD` is required.

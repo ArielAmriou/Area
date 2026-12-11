@@ -10,15 +10,17 @@ Every REAction function has the same shape:
 
 from collections.abc import Awaitable, Callable
 from typing import Any
+
 from pydantic import BaseModel
+
 from .discord import DiscordJson, run_post_message
 
 ReactionFunction = Callable[
     [Any, int, dict[str, Any] | None], Awaitable[dict[str, Any]]
 ]
 
-#les dict correspondent aux json envoyés en paramètres/transmis à la node suivant
-#en gros, python transforme les json en dict
+# les dict correspondent aux json envoyés en paramètres/transmis à la node suivant
+# en gros, python transforme les json en dict
 
 REACTIONS: dict[str, tuple[type[BaseModel], ReactionFunction]] = {
     "discord.post_message": (DiscordJson, run_post_message),
