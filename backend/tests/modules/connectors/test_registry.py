@@ -38,3 +38,25 @@ def test_bad_key_or_params_runs_nothing(
         asyncio.run(registry.run_reaction(key, params, user_id=1))
 
     send.assert_not_awaited()
+
+
+def test_timer_check_always_triggers_and_keeps_the_state() -> None:
+    state = {"kept": 1}
+    events, new_state = asyncio.run(
+        registry.check_action(
+            "timer.every", {"type": "minutes", "minutes": 5}, user_id=1, state=state
+        )
+    )
+
+    assert len(events) == 1
+    assert "fired_at" in events[0]
+    assert new_state == state
+
+
+@pytest.mark.parametrize(
+    ("key", "params"),
+    [("timer.unknown", {}), ("timer.every", {"type": "minutes", "minutes": 0})],
+)
+def test_check_rejects_bad_key_or_params(key: str, params: dict[str, object]) -> None:
+    with pytest.raises(ValueError):
+        asyncio.run(registry.check_action(key, params, user_id=1, state={}))

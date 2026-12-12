@@ -99,3 +99,5 @@ text. Placeholders are filled in dicts and lists too (such as `embeds`).
 | `DiscordError` | the call to Discord failed |
 
 Also catch any other `Exception`: a failing REAction must not stop the worker thread.
+
+To add an action (the trigger of a workflow), see [Add and run actions](ADD_AND_RUN_ACTIONS.md).

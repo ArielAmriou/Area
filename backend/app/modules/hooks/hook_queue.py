@@ -44,6 +44,11 @@ class HookQueue:
         with self._lock:
             self._pending.discard(item.hook_id)
 
+    def pending_ids(self) -> frozenset[int]:
+        """Ids of the hooks queued or being checked right now."""
+        with self._lock:
+            return frozenset(self._pending)
+
     def __len__(self) -> int:
         return self._queue.qsize()
 

@@ -1,6 +1,6 @@
-"""Hooks module: workflow triggers and their scheduling."""
+"""Hooks module: workflow triggers, their scheduling and their checks."""
 
 from .hook_queue import HookCheck, hook_queue
-from .service import schedule_due_hooks
+from .service import run_hook_check, schedule_due_hooks
 
-__all__ = ["HookCheck", "hook_queue", "schedule_due_hooks"]
+__all__ = ["HookCheck", "hook_queue", "run_hook_check", "schedule_due_hooks"]

@@ -1,18 +1,31 @@
 """Timer actions: compute when each one must fire next.
 
-The scheduler (`app/scheduler.py`) does the waiting. This module only answers
-"given these parameters, when is the next run?". Everything is in UTC.
+The scheduler (`app/core/scheduler.py`) does the waiting. Like every action,
+the timer gives two functions to `ACTIONS` (`app/modules/connectors/registry.py`):
 
-Recurring actions always have a next run. One-off actions return `None` once
-they are over: the caller must then stop scheduling the hook.
+- `check_timer`: the hook is only run when it is due, so it always triggers.
+- `next_every` / `next_once`: when the hook must run next (UTC).
+
+The JSON of each action is in `schemas.py`. Recurring actions always have a
+next run. One-off actions return `None` once they are over: the caller must
+then stop scheduling the hook.
 """
 
 import calendar
 import datetime as dt
-from typing import Any, Literal
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from typing import Any
+from zoneinfo import ZoneInfo
 
-from pydantic import AwareDatetime, BaseModel, Field, field_validator
+from .schemas import (
+    EveryDayAt,
+    EveryJson,
+    EveryMonthAt,
+    EveryNMinutes,
+    EveryWeekAt,
+    OnceAt,
+    OnceIn,
+    OnceJson,
+)
 
 WEEKDAYS = (
     "monday",
@@ -23,61 +36,6 @@ WEEKDAYS = (
     "saturday",
     "sunday",
 )
-
-
-class EveryNMinutes(BaseModel):
-    """`timer.every_n_minutes`: every `minutes` minutes."""
-
-    minutes: int = Field(ge=1)
-
-
-class TimeOfDay(BaseModel):
-    """`time` is "HH:MM" in `timezone` (an IANA name such as "Europe/Paris")."""
-
-    time: dt.time
-    timezone: str
-
-    @field_validator("timezone")
-    @classmethod
-    def check_timezone(cls, value: str) -> str:
-        try:
-            ZoneInfo(value)
-        except ZoneInfoNotFoundError, ValueError:
-            raise ValueError(f"unknown timezone: {value}") from None
-        return value
-
-
-class EveryDayAt(TimeOfDay):
-    """`timer.every_day_at`: every day at `time`."""
-
-
-class EveryWeekAt(TimeOfDay):
-    """`timer.every_week_at`: every week, on `weekday`, at `time`."""
-
-    weekday: Literal[
-        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
-    ]
-
-
-class EveryMonthAt(TimeOfDay):
-    """`timer.every_month_at`: every month, on day `day`, at `time`.
-
-    In a month that is too short (day 31 in April), it runs on the last day.
-    """
-
-    day: int = Field(ge=1, le=31)
-
-
-class OnceAt(BaseModel):
-    """`timer.once_at`: one time, at the exact moment `at` (with its UTC offset)."""
-
-    at: AwareDatetime
-
-
-class OnceIn(BaseModel):
-    """`timer.once_in`: one time, `minutes` minutes after the hook was created."""
-
-    minutes: int = Field(ge=1)
 
 
 def _local_to_utc(day: dt.date, time: dt.time, tz: ZoneInfo) -> dt.datetime:
@@ -132,42 +90,38 @@ def next_every_month_at(params: EveryMonthAt, after: dt.datetime) -> dt.datetime
     raise RuntimeError("no next run found")  # pragma: no cover
 
 
-def next_run_at(
-    action: str,
-    params: dict[str, Any],
-    after: dt.datetime,
-    created_at: dt.datetime | None = None,
+async def check_timer(
+    params: EveryJson | OnceJson, user_id: int, state: dict[str, Any]
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Check of `timer.every` and `timer.once`: always one event, state unchanged."""
+    now = dt.datetime.now(dt.UTC)
+    return [{"fired_at": now.isoformat(), "date": now.date().isoformat()}], state
+
+
+def next_every(
+    params: EveryJson, after: dt.datetime, created_at: dt.datetime | None
+) -> dt.datetime:
+    """`timer.every`: always has a next run."""
+    match params.root:
+        case EveryNMinutes() as every:
+            return next_every_n_minutes(every, after)
+        case EveryDayAt() as every:
+            return next_every_day_at(every, after)
+        case EveryWeekAt() as every:
+            return next_every_week_at(every, after)
+        case EveryMonthAt() as every:
+            return next_every_month_at(every, after)
+
+
+def next_once(
+    params: OnceJson, after: dt.datetime, created_at: dt.datetime | None
 ) -> dt.datetime | None:
-    """Next run (UTC) of a timer action, or `None` if it will never run again.
-
-    - `action`: the catalogue id, for example `timer.every_day_at`.
-    - `after`: the moment from which to look (usually now, or the last run).
-    - `created_at`: when the hook was created. Only `timer.once_in` needs it.
-
-    Raises `ValueError` if the action is unknown, if `params` are invalid
-    (`pydantic.ValidationError` is a `ValueError`) or if a datetime is naive.
-    """
-    if after.tzinfo is None:
-        raise ValueError("`after` must be timezone-aware")
-    after = after.astimezone(dt.UTC)
-
-    match action:
-        case "timer.every_n_minutes":
-            return next_every_n_minutes(EveryNMinutes.model_validate(params), after)
-        case "timer.every_day_at":
-            return next_every_day_at(EveryDayAt.model_validate(params), after)
-        case "timer.every_week_at":
-            return next_every_week_at(EveryWeekAt.model_validate(params), after)
-        case "timer.every_month_at":
-            return next_every_month_at(EveryMonthAt.model_validate(params), after)
-        case "timer.once_at":
-            at = OnceAt.model_validate(params).at.astimezone(dt.UTC)
-            return at if at > after else None
-        case "timer.once_in":
-            once_in = OnceIn.model_validate(params)
+    """`timer.once`: the run, or `None` once it is over."""
+    match params.root:
+        case OnceAt(at=at):
+            run = at.astimezone(dt.UTC)
+        case OnceIn(minutes=minutes):
             if created_at is None or created_at.tzinfo is None:
                 raise ValueError("`created_at` (timezone-aware) is required")
-            run = created_at.astimezone(dt.UTC) + dt.timedelta(minutes=once_in.minutes)
-            return run if run > after else None
-        case _:
-            raise ValueError(f"unknown timer action: {action}")
+            run = created_at.astimezone(dt.UTC) + dt.timedelta(minutes=minutes)
+    return run if run > after else None
