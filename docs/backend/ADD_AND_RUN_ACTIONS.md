@@ -119,5 +119,11 @@ run = next_run_at("timer.every", {"type": "minutes", "minutes": 5}, now)
 
 Also catch any other `Exception`: a failing action must not stop the worker thread.
 
-> The hooks table does not store the action key, its JSON and its state yet: that comes with
-> the workers.
+Each row of the `hooks` table (`app/models/hook.py`) holds what these calls need:
+
+| Column | Passed as |
+|---|---|
+| `type` | the action key, such as `timer.every` |
+| `params` | `params` (JSON) |
+| `next_run_at` | save what `next_run_at` returns; `None` means set `enable` to false |
+| `created_at` | `created_at` of `next_run_at` |
