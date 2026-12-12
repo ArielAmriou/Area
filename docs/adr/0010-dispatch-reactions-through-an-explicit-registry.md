@@ -47,6 +47,7 @@ We choose **option 2**, in `backend/app/modules/connectors/registry.py`, because
 - The workers call a single function: `run_reaction(key, params, user_id, previous_node)`.
 - Credentials are to be read from the database with `user_id`. They never travel in `params` or in the queue.
 - Explicit parameters were preferred to a context object, because there are only two of them.
+- `run_reaction` also links the previous node to the current one: see [ADR-0011](0011-link-the-output-of-a-node-to-the-input-of-the-next.md).
 
 ## Consequences
 
