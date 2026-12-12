@@ -13,6 +13,14 @@ from app.models.node import Node
 from app.models.workflow import Workflow
 
 
+def create_workflow(db: Session, user_id: int, name: str) -> Workflow:
+    """Add a workflow for the user to the session (the caller commits)."""
+    workflow = Workflow(user_id=user_id, name=name)
+    db.add(workflow)
+    db.flush()
+    return workflow
+
+
 def get_workflow_user_id(db: Session, workflow_id: int) -> int | None:
     """The id of the user who owns the workflow, or None if it does not exist."""
     return db.scalar(select(Workflow.user_id).where(Workflow.id == workflow_id))

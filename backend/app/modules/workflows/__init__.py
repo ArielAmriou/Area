@@ -1,6 +1,7 @@
 """Workflows module: workflows, their nodes and their execution."""
 
-from .repository import get_workflow_user_id
+from .repository import create_workflow, get_workflow_user_id
+from .router import router
 from .service import run_workflow
 
-__all__ = ["get_workflow_user_id", "run_workflow"]
+__all__ = ["create_workflow", "get_workflow_user_id", "router", "run_workflow"]

@@ -250,3 +250,12 @@ The change applies to the user's next request, no new login needed.
 | `app/dependencies.py` | `CurrentUser`, `CurrentSuperuser` and `DbSession` dependencies |
 | `app/schemas/users.py` | `UserCreate` (request body) and `UserRead` (response) |
 | `app/models/user.py` | `User` database model |
+
+## Workflows
+
+| Route | Login | Body | Returns |
+|---|---|---|---|
+| `POST /workflows/` | required | JSON: `{"name": "Morning"}` (1 to 50 characters, spaces around are removed) | `201` the created workflow (`id`, `name`, `enable`, `created_at`, `updated_at`)<br>`401` not logged in<br>`422` invalid name |
+
+The owner is the logged-in user, taken from the token: the body cannot choose it. The new
+workflow is empty (no action, no REAction yet): they are added when the workflow is updated.
