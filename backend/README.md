@@ -85,7 +85,7 @@ Hooks are checked inside the API process, with no separate container. The FastAP
 | check failed (service down...) | old state, so no event is lost | next run |
 | invalid type or params (`ValueError`) | old state | NULL: the hook stops |
 
-The events a check returns are dropped for now: running the workflow's REActions is still to do.
+Each event a check returns runs the workflow's REAction nodes (`nodes` table, loaded through the workflows module), in `position` order. The first node gets the event as `previous_node`, and each next node gets the output of the one before (`run_reaction`, placeholders filled by `link_previous_to_next.py`). A failing node stops the rest of that event's chain; the other events still run. The REActions run before the new state is saved: if the API stops in between, the events come back at the next check (they may run twice, never zero times).
 
 The queue lives in memory: checks still waiting when the API stops are lost, but each hook comes back at its `next_run_at`. **Run a single API process**: with several Uvicorn workers or replicas, a due hook can be checked by each process.
 

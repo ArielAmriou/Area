@@ -65,7 +65,8 @@ Worker threads were chosen over asyncio tasks on the API's event loop: the queue
 - Each API process has its own queue, so the work is not shared between processes: a busy process cannot hand checks over to an idle one.
 - APScheduler 3.x is untyped: `apscheduler.*` is excluded from mypy's import checks.
 - If a check fails every time (service down), the hook is retried at its normal cadence forever. Errors are not logged yet: logging is still to add.
-- The events found by a check are dropped for now: running the workflow's REActions is still to do.
+- Each event runs the workflow's REAction nodes before the new state is saved, so a crash in between replays the events at the next check: REActions may run twice (they should be idempotent), but no event is lost.
+- A failing REAction node stops the rest of that event's chain and is not retried.
 - The tests do not run the lifespan (`TestClient(app)` without `with`). A test that uses `with TestClient(app)` starts the scheduler and the workers, which need a database.
 
 ### Neutral

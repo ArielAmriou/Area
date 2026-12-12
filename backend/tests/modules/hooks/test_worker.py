@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.worker import worker_loop
 from app.models.hook import Hook
+from app.models.node import Node
 from app.models.user import User
 from app.models.workflow import Workflow
 from app.modules.hooks import HookCheck, run_hook_check
@@ -139,3 +140,88 @@ def test_worker_loop_marks_checks_done_even_when_they_crash() -> None:
 
     assert len(checks) == 0
     assert checks.put(item)  # no longer pending: it can be queued again
+
+
+def add_nodes(db: Session, hook: Hook, *keys: str) -> None:
+    """Nodes at positions 0, 1... in `keys` order, inserted in reverse order."""
+    for position, key in reversed(list(enumerate(keys))):
+        db.add(
+            Node(
+                workflow_id=hook.workflow_id,
+                position=position,
+                type=key,
+                params={"content": key},
+            )
+        )
+    db.commit()
+
+
+def fake_check(events: list[dict[str, Any]]) -> Any:
+    async def check(*args: Any) -> Any:
+        return events, {"seen": len(events)}
+
+    return check
+
+
+def test_each_event_runs_the_nodes_in_order_with_the_previous_output(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hook = add_hook(db)
+    add_nodes(db, hook, "first", "second")
+    calls: list[tuple[str, dict[str, Any] | None]] = []
+
+    async def reaction(
+        key: str, params: dict[str, Any], user_id: int, previous: Any
+    ) -> dict[str, Any]:
+        calls.append((key, previous))
+        return {"from": key}
+
+    monkeypatch.setattr(hooks_service, "check_action", fake_check([{"n": 1}, {"n": 2}]))
+    monkeypatch.setattr(hooks_service, "run_reaction", reaction)
+
+    run_hook_check(check_of(hook), factory)
+
+    assert calls == [
+        ("first", {"n": 1}),
+        ("second", {"from": "first"}),
+        ("first", {"n": 2}),
+        ("second", {"from": "first"}),
+    ]
+    assert reload(db, hook).state == {"seen": 2}
+
+
+def test_failing_node_stops_its_chain_but_not_the_other_events(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hook = add_hook(db)
+    add_nodes(db, hook, "fails", "never.reached")
+    calls: list[str] = []
+
+    async def reaction(key: str, *args: Any) -> dict[str, Any]:
+        calls.append(key)
+        raise RuntimeError("service down")
+
+    monkeypatch.setattr(hooks_service, "check_action", fake_check([{"n": 1}, {"n": 2}]))
+    monkeypatch.setattr(hooks_service, "run_reaction", reaction)
+
+    run_hook_check(check_of(hook), factory)
+
+    assert calls == ["fails", "fails"]
+    saved = reload(db, hook)
+    assert saved.state == {"seen": 2}
+    assert as_utc(saved.next_run_at) > NOW
+
+
+def test_no_event_runs_no_reaction(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hook = add_hook(db)
+    add_nodes(db, hook, "must.not.run")
+
+    async def reaction(*args: Any) -> dict[str, Any]:
+        raise AssertionError("ran a reaction with no event")
+
+    monkeypatch.setattr(hooks_service, "check_action", fake_check([]))
+    monkeypatch.setattr(hooks_service, "run_reaction", reaction)
+
+    run_hook_check(check_of(hook), factory)
