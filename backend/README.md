@@ -65,24 +65,33 @@ To add a REAction to the platform, follow [app/modules/connectors/ADD_AND_RUN_RE
 
 To add an action, follow [ADD_AND_RUN_ACTIONS.md](../docs/backend/ADD_AND_RUN_ACTIONS.md).
 
-## Scheduler
+## Scheduler and workers
 
-The app scheduler (`app/core/scheduler.py`) runs inside the API process, with [APScheduler](https://apscheduler.readthedocs.io/en/3.x/) 3.x. The FastAPI lifespan in `app/main.py` starts it with the server and stops it on shutdown, so there is no separate process or container.
+Hooks are checked inside the API process, with no separate container. The FastAPI lifespan in `app/main.py` starts the workers, then the scheduler, and stops them in the reverse order. Design: [ADR-0009](../docs/adr/0009-use-apscheduler-in-api-process-for-hooks.md).
 
-Every 5 seconds, it calls `schedule_due_hooks()` from the hooks module (`app/modules/hooks/service.py`), which:
+**Scheduler** (`app/core/scheduler.py`, [APScheduler](https://apscheduler.readthedocs.io/en/3.x/) 3.x): every `TICK_SECONDS`, it calls `schedule_due_hooks()` (`app/modules/hooks/service.py`). That function puts one `HookCheck` in the in-memory queue `hook_queue` (`app/modules/hooks/hook_queue.py`) for each enabled hook whose `next_run_at` has passed and that is not already pending. It does not change `next_run_at`.
 
-1. selects the enabled hooks whose `next_run_at` has passed (`FOR UPDATE SKIP LOCKED`), and moves their `next_run_at` one minute ahead, in one transaction;
-2. after the commit, puts one `HookCheck` per hook in the in-memory queue `hook_queue` (`app/modules/hooks/hook_queue.py`).
+**Workers** (`app/core/worker.py`, `WORKER_COUNT` threads): each one takes a check from the queue, runs `run_hook_check()`, then calls `hook_queue.done()` (always, even if the check crashed). `run_hook_check()`:
 
-The queue is a thread-safe FIFO that holds each hook at most once: a hook stays pending from `put()` until a worker calls `done()`, so a hook whose check is still waiting or running is not queued again. Workers take checks with `hook_queue.get(timeout=...)`.
+1. loads the hook, and the workflow owner's `user_id` through the workflows module;
+2. runs the action's `check` (`check_action`, async, through `asyncio.run`) with the hook's `state`;
+3. computes the next run (`next_run_at` of the registry) from now;
+4. saves the new `state` and `next_run_at` in one transaction.
 
-The queue lives in memory: checks still waiting when the API stops are lost. They are not retried, but each hook comes back at its next `next_run_at`. Each API process (Uvicorn workers or replicas) has its own scheduler and its own queue. The row locks stop two processes from taking the same hook in the same pass.
+| Case | `state` | `next_run_at` |
+|---|---|---|
+| check OK | new state | next run |
+| action over (`next_run` returns `None`, e.g. `timer.once`) | new state | NULL: never due again, `enable` unchanged |
+| check failed (service down...) | old state, so no event is lost | next run |
+| invalid type or params (`ValueError`) | old state | NULL: the hook stops |
 
-The settings are constants: `TICK_SECONDS` in `app/core/scheduler.py`, `HOOK_INTERVAL` and `BATCH_SIZE` in `app/modules/hooks/service.py`. APScheduler runs the job in a thread (`BackgroundScheduler`), so the synchronous database calls do not block the API. A pass never overlaps the previous one (`max_instances=1`). If a pass fails (for example, migrations not applied yet), APScheduler logs the error and the next tick retries.
+The events a check returns are dropped for now: running the workflow's REActions is still to do.
 
-The tests create `TestClient(app)` without `with`, so the lifespan, and the scheduler, do not run in tests.
+The queue lives in memory: checks still waiting when the API stops are lost, but each hook comes back at its `next_run_at`. **Run a single API process**: with several Uvicorn workers or replicas, a due hook can be checked by each process.
 
-Workers are not written yet: checks stay in the queue, so each hook gets at most one pending check. A worker must call `hook_queue.done(check)` once a check is finished.
+Nothing is logged yet: a failed check is silent (logging is still to add). To see that hooks run, watch `next_run_at` move in the `hooks` table.
+
+The tests create `TestClient(app)` without `with`, so the lifespan, the scheduler and the workers do not run in tests. `run_hook_check()` takes a `session_factory`, so `tests/modules/hooks/test_worker.py` runs it on the SQLite test database.
 
 ## Database
 

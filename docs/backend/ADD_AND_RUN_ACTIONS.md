@@ -64,8 +64,8 @@ def next_new_pull_request(
 ```
 
 - `after` is already in UTC. Return a time strictly after it.
-- Return `None` when the action will never run again (like `timer.once`): the hook is then
-  disabled.
+- Return `None` when the action will never run again (like `timer.once`): the hook's
+  `next_run_at` is then set to NULL, so it is never due again.
 - `created_at` is when the hook was created. Most actions ignore it.
 
 ### 4. Export them, in `<service>/__init__.py`
@@ -106,7 +106,7 @@ events, state = asyncio.run(
 )
 ```
 
-The scheduler computes the next run:
+Then the worker computes the next run (both calls are in `run_hook_check()`, `app/modules/hooks/service.py`):
 
 ```python
 run = next_run_at("timer.every", {"type": "minutes", "minutes": 5}, now)
@@ -125,5 +125,6 @@ Each row of the `hooks` table (`app/models/hook.py`) holds what these calls need
 |---|---|
 | `type` | the action key, such as `timer.every` |
 | `params` | `params` (JSON) |
-| `next_run_at` | save what `next_run_at` returns; `None` means set `enable` to false |
+| `state` | `state` of `check_action`; save the state it returns (`{}` before the first check) |
+| `next_run_at` | save what `next_run_at` returns; `None` is saved as NULL (never due again, `enable` unchanged) |
 | `created_at` | `created_at` of `next_run_at` |
