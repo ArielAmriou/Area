@@ -250,3 +250,50 @@ The change applies to the user's next request, no new login needed.
 | `app/dependencies.py` | `CurrentUser`, `CurrentSuperuser` and `DbSession` dependencies |
 | `app/schemas/users.py` | `UserCreate` (request body) and `UserRead` (response) |
 | `app/models/user.py` | `User` database model |
+
+## Catalogue of services, actions and REActions
+
+The server describes what a workflow can use, so the clients never hard-code it
+(`app/modules/connectors/router.py`). Everything is read from the registry
+(`app/modules/connectors/registry.py`): a new action or REAction appears here on its own.
+
+| Route | Login | Returns |
+|---|---|---|
+| `GET /actions` | required | the actions (triggers), as a flat list sorted by key |
+| `GET /reactions` | required | the REActions, as a flat list sorted by key |
+| `GET /about.json` | none | service discovery: every service with its actions and REActions |
+
+An item of `/actions` and `/reactions`:
+
+| Field | Content |
+|---|---|
+| `key` | identifier saved in the database, `<service>.<name>` (for example `timer.every`) |
+| `service` | the service it belongs to (`timer`) |
+| `name`, `description` | what the user sees |
+| `params_schema` | JSON Schema of the parameters, to build the form and check the input |
+
+`/about.json` groups the same items by service:
+
+```json
+{
+  "version": 1,
+  "services": [
+    {
+      "name": "discord",
+      "actions": [],
+      "reactions": [{"key": "discord.post_message", "service": "discord", "...": "..."}]
+    }
+  ]
+}
+```
+
+`version` is the version of this shape: it is raised when the shape changes.
+
+For `/actions` and `/reactions`, log in first (see [Authentication](#authentication)). In Swagger
+(`/docs`), click **Authorize**; with curl:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
+  -d 'username=alice@example.com&password=correct-horse' | python -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+curl http://localhost:8000/actions -H "Authorization: Bearer $TOKEN"
+```
