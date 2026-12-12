@@ -153,6 +153,20 @@ REACTIONS: dict[str, Reaction] = {
 }
 
 
+def validate_reaction(key: str, params: dict[str, Any]) -> None:
+    """Check that `key` is a known REAction and that `params` fit its model.
+
+    Nothing is run. The placeholders (`{{previous.name}}`) are not filled: they
+    only get their value when the REAction runs.
+
+    Raises `ValueError` if the key is unknown or if `params` are invalid
+    (`pydantic.ValidationError` is a `ValueError`).
+    """
+    if key not in REACTIONS:
+        raise ValueError(f"unknown reaction: {key}")
+    REACTIONS[key].model.model_validate(params)
+
+
 async def run_reaction(
     key: str,
     params: dict[str, Any],
