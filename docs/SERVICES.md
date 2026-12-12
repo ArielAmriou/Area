@@ -34,12 +34,8 @@ Each Action declares the keys it publishes, so that later nodes can use them (e.
 | Discord      | REAction | `discord.post_message`  | `content`, `embeds`, `components`, `poll`, `allowed_mentions` (see 2.1) | none (see 2.1)                |
 | Telegram     | Action   | `telegram.new_message`  | `chat_id` (optional)                                | `from`, `text`, `chat_id`, `message_id`         |
 | Telegram     | REAction | `telegram.send_message` | `chat_id`, `text`                                   | `message_id`                                    |
-| Timer        | Action   | `timer.every_n_minutes` | `minutes`                                           | `fired_at`                                      |
-| Timer        | Action   | `timer.every_day_at`    | `time` (HH:MM), `timezone`                          | `fired_at`, `date`                              |
-| Timer        | Action   | `timer.every_week_at`   | `weekday`, `time` (HH:MM), `timezone`               | `fired_at`, `date`                              |
-| Timer        | Action   | `timer.every_month_at`  | `day` (1-31), `time` (HH:MM), `timezone`            | `fired_at`, `date`                              |
-| Timer        | Action   | `timer.once_at`         | `at` (date and time with UTC offset)                | `fired_at`, `date`                              |
-| Timer        | Action   | `timer.once_in`         | `minutes`                                           | `fired_at`                                      |
+| Timer        | Action   | `timer.every`           | `type` (`minutes`, `day`, `week`, `month`) + its fields (see 2.2) | `fired_at`, `date`              |
+| Timer        | Action   | `timer.once`            | `type` (`at`, `in`) + its fields (see 2.2)          | `fired_at`, `date`                              |
 
 ### 2.1 Discord REAction: `discord.post_message`
 
@@ -69,17 +65,21 @@ At least one of `content`, `embeds`, `components` and `poll` must be given. AREA
 
 The Timer has no external service: the internal scheduler fires it. The next run of each Action is computed by `backend/app/modules/connectors/timer/`.
 
-| Need                          | Id                      | Parameters                                    | Behaviour                                                                 |
-| ----------------------------- | ----------------------- | --------------------------------------------- | ------------------------------------------------------------------------- |
-| Every N minutes               | `timer.every_n_minutes` | `minutes` (≥ 1)                               | Repeats.                                                                  |
-| Every day                     | `timer.every_day_at`    | `time` (HH:MM), `timezone`                    | Repeats.                                                                  |
-| Every week                    | `timer.every_week_at`   | `weekday` (`monday` to `sunday`), `time`, `timezone` | Repeats.                                                           |
-| Every month                   | `timer.every_month_at`  | `day` (1-31), `time`, `timezone`              | Repeats. In a month that is too short, it runs on the last day.           |
-| At a fixed date and time      | `timer.once_at`         | `at` (ISO 8601 with UTC offset)               | Runs once. The hook is then disabled.                                     |
-| In N minutes                  | `timer.once_in`         | `minutes` (≥ 1)                               | Runs once, N minutes after the workflow is created. The hook is then disabled. |
+Two Actions: `timer.every` repeats, `timer.once` runs once. The `type` field of the JSON says which variant it is.
+
+| Need                     | Id            | Parameters                                                       | Behaviour                                                                       |
+| ------------------------ | ------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Every N minutes          | `timer.every` | `"type": "minutes"`, `minutes` (≥ 1)                             | Repeats.                                                                        |
+| Every day                | `timer.every` | `"type": "day"`, `time` (HH:MM), `timezone`                      | Repeats.                                                                        |
+| Every week               | `timer.every` | `"type": "week"`, `weekday` (`monday` to `sunday`), `time`, `timezone` | Repeats.                                                                  |
+| Every month              | `timer.every` | `"type": "month"`, `day` (1-31), `time`, `timezone`              | Repeats. In a month that is too short, it runs on the last day.                 |
+| At a fixed date and time | `timer.once`  | `"type": "at"`, `at` (ISO 8601 with UTC offset)                  | Runs once. The hook is then disabled.                                           |
+| In N minutes             | `timer.once`  | `"type": "in"`, `minutes` (≥ 1)                                  | Runs once, N minutes after the workflow is created. The hook is then disabled.  |
+
+Example: `{"type": "day", "time": "08:00", "timezone": "Europe/Paris"}`.
 
 - `timezone` is an IANA name, for example `Europe/Paris`. Clock changes are handled: a time that does not exist runs at the shifted time, a time that happens twice runs once.
-- `once_at` and `once_in` are one-off: after their run there is no next run, so the hook must stop being scheduled.
+- `timer.once` is one-off: after their run there is no next run, so the hook must stop being scheduled.
 
 ---
 
@@ -101,9 +101,9 @@ These show the concrete use behind each service (*quality over quantity*).
 1. **Mail alert**: `gmail.new_email` (filtered sender) → `discord.post_message` + `telegram.send_message` with `{{ trigger.subject }}`.
 2. **Mail archive**: `gmail.new_email` → condition: `{{ trigger.subject }}` contains "invoice" → `drive.upload_file` with `{{ trigger.body }}`, then `telegram.send_message` with `{{ node_1.link }}`.
 3. **New file notice**: `drive.new_file` → `discord.post_message` with `{{ trigger.name }}` and `{{ trigger.link }}`.
-4. **Daily reminder**: `timer.every_day_at` (08:00) → `discord.post_message` + `telegram.send_message` + `gmail.send_email` + `drive.upload_file` (daily log). *Four reaction nodes, as required for the final demo.*
+4. **Daily reminder**: `timer.every` (`day`, 08:00) → `discord.post_message` + `telegram.send_message` + `gmail.send_email` + `drive.upload_file` (daily log). *Four reaction nodes, as required for the final demo.*
 5. **Telegram to Discord bridge**: `telegram.new_message` → `discord.post_message` with `{{ trigger.text }}`.
-6. **One-off reminder**: `timer.once_in` (10 minutes) → `discord.post_message`.
+6. **One-off reminder**: `timer.once` (`in`, 10 minutes) → `discord.post_message`.
 
 ---
 
@@ -117,4 +117,4 @@ These show the concrete use behind each service (*quality over quantity*).
 | Telegram     | Bot `getUpdates` polling or webhook                    | `update_id`              |
 | Timer        | Internal scheduler                                     | workflow id + `fired_at` |
 
-Each processed occurrence is stored so that a hook never treats the same event twice. One-off Timer actions (`timer.once_at`, `timer.once_in`) disable their hook after the run.
+Each processed occurrence is stored so that a hook never treats the same event twice. The one-off Timer action (`timer.once`) disables their hook after the run.

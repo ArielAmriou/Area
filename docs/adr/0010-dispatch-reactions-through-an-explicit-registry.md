@@ -63,10 +63,14 @@ We choose **option 2**, in `backend/app/modules/connectors/registry.py`, because
 
 ### Neutral
 
-- Actions are not in this registry: the timer has its own dispatch (`next_run_at`).
+- Actions use the same pattern in the same file: `ACTIONS` maps a key to an `Action(model, check, next_run)`.
+  - `check(params, user_id: int, state: dict) -> (list[dict], dict)` returns the new events (empty: nothing triggered, each event runs the workflow once) and the new state of the hook (for example the last item seen). The worker calls it through `check_action(key, params, user_id, state)`.
+  - `next_run(params, after: datetime, created_at: datetime | None) -> datetime | None` returns when to check again; `None` means never again. The scheduler calls it through `next_run_at(key, params, after, created_at)`.
+  - Example: the timer always triggers and its next run depends on its `type`; a polling action (such as new GitHub PRs) calls the service in `check`, keeps the last PR seen in `state`, and runs again 1 minute later.
 - Not decided here: retries when a REAction fails, storage of the credentials, and whether the workers should run in a separate process (which would need a shared queue).
 
 ## Links
 
 - How to add a REAction: [Add and run REActions](../backend/ADD_AND_RUN_REACTIONS.md)
+- How to add an action: [Add and run actions](../backend/ADD_AND_RUN_ACTIONS.md)
 - Related: [ADR-0007](0007-use-modular-monolith-with-workers-backend-architecture.md), [ADR-0008](0008-keep-models-central-and-queries-in-their-module.md)

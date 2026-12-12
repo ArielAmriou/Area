@@ -63,6 +63,8 @@ Code is organised by domain: `app/core/` (database, shared code), `app/models/` 
 
 To add a REAction to the platform, follow [app/modules/connectors/ADD_AND_RUN_REACTIONS.md](../docs/backend/ADD_AND_RUN_REACTIONS.md).
 
+To add an action, follow [ADD_AND_RUN_ACTIONS.md](../docs/backend/ADD_AND_RUN_ACTIONS.md).
+
 ## Scheduler
 
 The app scheduler (`app/core/scheduler.py`) runs inside the API process, with [APScheduler](https://apscheduler.readthedocs.io/en/3.x/) 3.x. The FastAPI lifespan in `app/main.py` starts it with the server and stops it on shutdown, so there is no separate process or container.
