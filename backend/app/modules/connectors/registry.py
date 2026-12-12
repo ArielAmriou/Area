@@ -29,6 +29,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from .discord import DiscordJson, run_post_message
+from .link_previous_to_next import fill_params
 from .timer import EveryJson, OnceJson, check_timer, next_every, next_once
 
 ActionCheck = Callable[
@@ -102,9 +103,6 @@ ReactionFunction = Callable[
     [Any, int, dict[str, Any] | None], Awaitable[dict[str, Any]]
 ]
 
-# les dict correspondent aux json envoyés en paramètres/transmis à la node suivant
-# en gros, python transforme les json en dict
-
 REACTIONS: dict[str, tuple[type[BaseModel], ReactionFunction]] = {
     "discord.post_message": (DiscordJson, run_post_message),
 }
@@ -118,7 +116,9 @@ async def run_reaction(
 ) -> dict[str, Any]:
     """Run the REAction `key` and return what it publishes for the next node.
 
-    - `params`: the JSON saved for this node of the workflow.
+    - `params`: the JSON saved for this node of the workflow. Its placeholders
+      (`{{previous.name}}`, `{{previous_node}}`) are replaced by the output of
+      the previous node before the check, see `link_previous_to_next.py`.
     - `user_id`: owner of the workflow, to find their credentials.
     - `previous_node`: output of the previous node, or `None`.
 
@@ -129,4 +129,5 @@ async def run_reaction(
     if key not in REACTIONS:
         raise ValueError(f"unknown reaction: {key}")
     model, function = REACTIONS[key]
-    return await function(model.model_validate(params), user_id, previous_node)
+    filled = fill_params(params, previous_node)
+    return await function(model.model_validate(filled), user_id, previous_node)

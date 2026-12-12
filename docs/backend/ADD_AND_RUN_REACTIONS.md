@@ -70,6 +70,29 @@ output = asyncio.run(
 
 `previous_node` is optional: pass the output of the previous REAction to chain them.
 
+### Placeholders in `params`
+
+The user can write placeholders in the texts of the saved JSON. `run_reaction` replaces them
+with the previous node's output before checking the JSON, so a REAction never sees them
+(`app/modules/connectors/link_previous_to_next.py`).
+
+| Placeholder | Replaced by |
+|---|---|
+| `{{previous.subject}}` | the value of the field `subject` |
+| `{{previous_node}}` | the whole output, one `name: value` line per field |
+
+```python
+run_reaction(
+    "discord.post_message",
+    {"content": "New mail from {{previous.sender}}: {{previous.subject}}"},
+    user_id=1,
+    previous_node={"subject": "Invoice", "sender": "paul@example.com"},
+)  # sends "New mail from paul@example.com: Invoice"
+```
+
+Without a previous node, or for a field that does not exist, the placeholder becomes an empty
+text. Placeholders are filled in dicts and lists too (such as `embeds`).
+
 | Error | Cause |
 |---|---|
 | `ValueError` | unknown key or invalid parameters, nothing ran |
