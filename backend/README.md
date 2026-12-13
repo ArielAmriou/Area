@@ -304,6 +304,7 @@ curl http://localhost:8000/actions -H "Authorization: Bearer $TOKEN"
 |---|---|---|---|
 | `GET /workflows/?skip=0&limit=100` | required | none | the workflows of the logged-in user, ordered by `id` (`limit` between 1 and 100) |
 | `GET /workflows/{id}` | required | none | one whole workflow of the logged-in user: `id`, `name`, `enable`, `created_at`, `updated_at`, `action` (`null` if none) and `reactions`, in order<br>`404` if it does not exist **or belongs to someone else** |
+| `DELETE /workflows/{id}` | required | none | `204` no content: the workflow, its action, its REActions and its history are deleted, and the action is not checked any more<br>`404` if it does not exist **or belongs to someone else** |
 | `POST /workflows/` | required | JSON: `{"name": "Morning"}` (1 to 50 characters, spaces around are removed) | `201` the created workflow<br>`422` invalid name |
 
 Each workflow has `id`, `name`, `enable`, `created_at` and `updated_at`. The user comes from the

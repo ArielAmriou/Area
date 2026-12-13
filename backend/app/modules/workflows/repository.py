@@ -11,7 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models.node import Node
-from app.models.workflow import Workflow
+from app.models.workflow import Workflow, WorkflowArchive
 
 
 def create_workflow(db: Session, user_id: int, name: str) -> Workflow:
@@ -44,6 +44,21 @@ def replace_workflow_nodes(
     db.add_all(new_nodes)
     db.flush()
     return new_nodes
+
+
+def delete_workflow(db: Session, workflow: Workflow) -> None:
+    """Delete the workflow with its nodes and its run history.
+
+    The hook of the workflow belongs to the hooks module: delete it there first.
+    The rows are deleted here, not left to the database cascade, so it works on
+    every database. The caller commits.
+    """
+    db.execute(delete(Node).where(Node.workflow_id == workflow.id))
+    db.execute(
+        delete(WorkflowArchive).where(WorkflowArchive.workflow_id == workflow.id)
+    )
+    db.delete(workflow)
+    db.flush()
 
 
 def get_workflow(db: Session, workflow_id: int) -> Workflow | None:

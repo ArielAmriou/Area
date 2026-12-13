@@ -4,11 +4,12 @@ from app.dependencies import CurrentUser, DbSession
 from app.models.hook import Hook
 from app.models.node import Node
 from app.models.workflow import Workflow
-from app.modules.hooks import ActionNode, InvalidActionError
+from app.modules.hooks import ActionNode, InvalidActionError, remove_workflow_hook
 from app.modules.workflows import (
     InvalidReactionError,
     ReactionNode,
     WorkflowRead,
+    delete_workflow,
     get_user_workflow,
 )
 
@@ -74,3 +75,20 @@ def save_my_workflow(
     db.commit()
     db.refresh(workflow)
     return _full(workflow, nodes, hook)
+
+
+@router.delete("/{workflow_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_my_workflow(
+    workflow_id: int, current_user: CurrentUser, db: DbSession
+) -> None:
+    """Delete a workflow of the logged-in user, with its action and REActions.
+
+    The action stops being checked at once. A workflow of someone else is
+    answered like one that does not exist (`404`).
+    """
+    workflow = get_user_workflow(db, current_user.id, workflow_id)
+    if workflow is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workflow not found")
+    remove_workflow_hook(db, workflow.id)
+    delete_workflow(db, workflow)
+    db.commit()
