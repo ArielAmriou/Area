@@ -1,5 +1,5 @@
 # backend-area
-
+ 
 AREA application server: Python + FastAPI, managed with [uv](https://docs.astral.sh/uv/).
 
 Stack choices: [spikes/backend/DECISION.md](../spikes/backend/DECISION.md) and [ADR-0001](../docs/adr/0001-use-python-fastapi-backend-stack.md).
