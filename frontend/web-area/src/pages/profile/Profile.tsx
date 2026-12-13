@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { AlertDialog, Button } from "@heroui/react";
+import { Button } from "@heroui/react";
 import { useNavigate } from "react-router";
 import { deleteAccount } from "../../api/auth";
 import FormAlert from "../../components/form/FormAlert";
 import AppLayout from "../../components/layout/AppLayout";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import Icon from "../../components/ui/Icon";
 import { pageTitle, secondaryButton, surface } from "../../components/ui/styles";
 import { initialsOf, useCurrentUser } from "../../hooks/useCurrentUser";
@@ -96,29 +97,18 @@ function Profile() {
         </Button>
       </section>
 
-      <AlertDialog.Backdrop isOpen={isConfirming} onOpenChange={setConfirming}>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-100">
-            <AlertDialog.Header>
-              <AlertDialog.Icon status="danger" />
-              <AlertDialog.Heading>Delete your account?</AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <p>
-                <strong>{user?.email}</strong> and all its automations will be deleted. This can't be undone.
-              </p>
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button slot="close" variant="tertiary">
-                Cancel
-              </Button>
-              <Button isPending={isPending} variant="danger" onPress={() => void onDelete()}>
-                Delete my account
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
+      <ConfirmDialog
+        confirmLabel="Delete my account"
+        isOpen={isConfirming}
+        isPending={isPending}
+        title="Delete your account?"
+        onConfirm={() => void onDelete()}
+        onOpenChange={setConfirming}
+      >
+        <p>
+          <strong>{user?.email}</strong> and all its automations will be deleted. This can't be undone.
+        </p>
+      </ConfirmDialog>
     </AppLayout>
   );
 }
