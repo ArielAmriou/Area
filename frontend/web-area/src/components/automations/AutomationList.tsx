@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link as RouterLink } from "react-router";
-import { setWorkflowOn, type Automation, type AutomationStatus } from "../../api/automations";
+import { deleteWorkflow, setWorkflowOn, type Automation, type AutomationStatus } from "../../api/automations";
+import ConfirmDialog from "../ui/ConfirmDialog";
 import Icon, { type IconName } from "../ui/Icon";
 import OnOffSwitch from "../ui/OnOffSwitch";
 import ServiceFlow from "./ServiceFlow";
@@ -19,9 +20,10 @@ type AutomationRowProps = {
   automation: Automation;
   /** Absent when the switch can't be used yet. */
   onToggle?: (isOn: boolean) => void;
+  onDelete: () => void;
 };
 
-function AutomationRow({ automation, onToggle }: AutomationRowProps) {
+function AutomationRow({ automation, onToggle, onDelete }: AutomationRowProps) {
   const { name, steps, isOn, status, statusLabel, detail, offDetail } = automation;
   const shown = isOn ? (status ?? "on") : "off";
   const { icon, color } = statusStyle[shown];
@@ -48,20 +50,40 @@ function AutomationRow({ automation, onToggle }: AutomationRowProps) {
         <RouterLink aria-label={`Edit ${name}`} className={iconButton} data-tip="Edit" to={`/automations/${automation.id}/edit`}>
           <Icon name="pencil" />
         </RouterLink>
+        <button
+          aria-label={`Delete ${name}`}
+          className={`${iconButton} tip-end`}
+          data-tip="Delete"
+          type="button"
+          onClick={onDelete}
+        >
+          <Icon name="trash" />
+        </button>
       </div>
     </li>
   );
 }
 
-type AutomationListProps = { initial: Automation[] };
+type AutomationListProps = {
+  initial: Automation[];
+  /** Called once an automation is deleted on the server. */
+  onDeleted?: (id: string) => void;
+};
 
-/** A message under the title: after a switch, with a way to undo it, or when it failed. */
-type Notice = { message: string; undo?: { id: string; isOn: boolean } };
+/**
+ * A message under the title: after a change (with a way to undo a switch), or when it failed.
+ */
+type Notice = { message: string; isError?: boolean; undo?: { id: string; isOn: boolean } };
 
 /** The automations of the account, each with its last status, an on/off switch and its links. */
-function AutomationList({ initial }: AutomationListProps) {
+function AutomationList({ initial, onDeleted }: AutomationListProps) {
   const [automations, setAutomations] = useState(initial);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // The automation the confirmation is about. It is kept after closing, so the closing dialog
+  // still shows its name.
+  const [toDelete, setToDelete] = useState<Automation | null>(null);
+  const [isConfirming, setConfirming] = useState(false);
+  const [isDeleting, setDeleting] = useState(false);
 
   const setOn = (id: string, isOn: boolean) =>
     setAutomations((list) => list.map((a) => (a.id === id ? { ...a, isOn } : a)));
@@ -78,7 +100,29 @@ function AutomationList({ initial }: AutomationListProps) {
       );
     } else {
       setOn(id, !isOn);
-      setNotice({ message: `Can't turn ${target.name} ${isOn ? "on" : "off"}. Try again.` });
+      setNotice({ message: `Can't turn ${target.name} ${isOn ? "on" : "off"}. Try again.`, isError: true });
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!toDelete) return;
+    const { id, name } = toDelete;
+    setDeleting(true);
+    try {
+      const status = await deleteWorkflow(Number(id));
+      // 404: it was already deleted, from another tab for example.
+      if (status === 204 || status === 404) {
+        setAutomations((list) => list.filter((a) => a.id !== id));
+        setNotice({ message: `${name} was deleted.` });
+        onDeleted?.(id);
+      } else {
+        setNotice({ message: `Can't delete ${name}. Try again.`, isError: true });
+      }
+    } catch {
+      setNotice({ message: "Can't reach the server. Try again.", isError: true });
+    } finally {
+      setDeleting(false);
+      setConfirming(false);
     }
   };
 
@@ -88,11 +132,11 @@ function AutomationList({ initial }: AutomationListProps) {
         {notice && (
           <div
             className={`flex min-h-16 items-center gap-3 rounded-[10px] border py-2 pr-2 pl-4 text-sm ${
-              notice.undo ? "border-accent bg-accent-soft" : "border-danger bg-danger-soft"
+              notice.isError ? "border-danger bg-danger-soft" : "border-accent bg-accent-soft"
             }`}
           >
-            <span className={notice.undo ? "text-accent" : "text-danger"}>
-              <Icon name={notice.undo ? "info" : "failed"} />
+            <span className={notice.isError ? "text-danger" : "text-accent"}>
+              <Icon name={notice.isError ? "failed" : "info"} />
             </span>
             <p className="grow">{notice.message}</p>
             {notice.undo && (
@@ -113,10 +157,27 @@ function AutomationList({ initial }: AutomationListProps) {
           <AutomationRow
             key={automation.id}
             automation={automation}
+            onDelete={() => {
+              setToDelete(automation);
+              setConfirming(true);
+            }}
             onToggle={(isOn) => void toggle(automation.id, isOn)}
           />
         ))}
       </ul>
+
+      <ConfirmDialog
+        confirmLabel="Delete"
+        isOpen={isConfirming}
+        isPending={isDeleting}
+        title="Delete this automation?"
+        onConfirm={() => void confirmDelete()}
+        onOpenChange={setConfirming}
+      >
+        <p>
+          <strong>{toDelete?.name}</strong> will stop and be deleted with its steps. This can't be undone.
+        </p>
+      </ConfirmDialog>
     </>
   );
 }

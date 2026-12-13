@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Button, Input, Label, TextField } from "@heroui/react";
-import { Link as RouterLink, useParams } from "react-router";
+import { Link as RouterLink, useNavigate, useParams } from "react-router";
 import {
+  deleteWorkflow,
   getWorkflow,
   listActions,
   listReactions,
@@ -14,6 +15,7 @@ import BuilderCanvas, { type CanvasStep } from "../../components/builder/Builder
 import StepPanel, { type Step } from "../../components/builder/StepPanel";
 import FormAlert from "../../components/form/FormAlert";
 import AppLayout from "../../components/layout/AppLayout";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import Icon from "../../components/ui/Icon";
 import { iconButton, primaryButton, secondaryButton } from "../../components/ui/styles";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
@@ -44,6 +46,28 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
   const [isPending, setPending] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
   const [error, setError] = useState<SaveError | null>(null);
+  const [isConfirmingDelete, setConfirmingDelete] = useState(false);
+  const [isDeleting, setDeleting] = useState(false);
+  const navigate = useNavigate();
+
+  const onDelete = async () => {
+    setError(null);
+    setDeleting(true);
+    try {
+      const status = await deleteWorkflow(workflow.id);
+      // 404: it was already deleted, from another tab for example.
+      if (status === 204 || status === 404) {
+        navigate("/", { replace: true });
+        return;
+      }
+      setError({ message: "Can't delete the automation. Try again." });
+    } catch {
+      setError({ message: "Can't reach the server. Try again." });
+    } finally {
+      setDeleting(false);
+      setConfirmingDelete(false);
+    }
+  };
 
   const save = async (enable: boolean) => {
     const empty = steps.findIndex((step) => step.type === "");
@@ -188,6 +212,16 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
               {!isOn && <Icon small name="bolt" />}
               {isOn ? "Turn off" : "Turn on"}
             </Button>
+            <button
+              aria-label="Delete the automation"
+              className={`${iconButton} tip-end border-2 border-edge bg-surface`}
+              data-tip="Delete"
+              disabled={isRenaming || isPending}
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+            >
+              <Icon name="trash" />
+            </button>
           </div>
         </div>
 
@@ -249,6 +283,19 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        confirmLabel="Delete"
+        isOpen={isConfirmingDelete}
+        isPending={isDeleting}
+        title="Delete this automation?"
+        onConfirm={() => void onDelete()}
+        onOpenChange={setConfirmingDelete}
+      >
+        <p>
+          <strong>{name}</strong> will stop and be deleted with its steps. This can't be undone.
+        </p>
+      </ConfirmDialog>
     </>
   );
 }

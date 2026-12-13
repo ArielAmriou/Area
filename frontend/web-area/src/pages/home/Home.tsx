@@ -52,7 +52,10 @@ function Home() {
             <FormAlert message="Can't load your automations. Check your connection and reload the page." />
           )}
           {automations.length > 0 && (
-            <AutomationList initial={automations} />
+            <AutomationList
+              initial={automations}
+              onDeleted={(id) => setWorkflows((list) => list?.filter((w) => String(w.id) !== id))}
+            />
           )}
         </>
       )}

@@ -259,7 +259,14 @@ export interface paths {
          */
         put: operations["save_my_workflow_workflows__workflow_id__put"];
         post?: never;
-        delete?: never;
+        /**
+         * Delete My Workflow
+         * @description Delete a workflow of the logged-in user, with its action and REActions.
+         *
+         *     The action stops being checked at once. A workflow of someone else is
+         *     answered like one that does not exist (`404`).
+         */
+        delete: operations["delete_my_workflow_workflows__workflow_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -904,6 +911,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkflowFull"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_my_workflow_workflows__workflow_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
