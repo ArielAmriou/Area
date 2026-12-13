@@ -300,10 +300,44 @@ curl http://localhost:8000/actions -H "Authorization: Bearer $TOKEN"
 
 ## Workflows
 
-| Route | Login | Returns |
-|---|---|---|
-| `GET /workflows/?skip=0&limit=100` | required | the workflows of the logged-in user, ordered by `id` (`limit` between 1 and 100) |
+| Route | Login | Body | Returns |
+|---|---|---|---|
+| `GET /workflows/?skip=0&limit=100` | required | none | the workflows of the logged-in user, ordered by `id` (`limit` between 1 and 100) |
+| `POST /workflows/` | required | JSON: `{"name": "Morning"}` (1 to 50 characters, spaces around are removed) | `201` the created workflow<br>`422` invalid name |
 
-Each item has `id`, `name`, `enable`, `created_at` and `updated_at`. The user comes from the
+Each workflow has `id`, `name`, `enable`, `created_at` and `updated_at`. The user comes from the
 token (`Authorization: Bearer ...`): the client sends no email or id, so nobody can read the
-workflows of someone else. Without a valid token, the answer is `401`.
+workflows of someone else, and the body of a `POST` cannot choose the owner. Without a valid
+token, the answer is `401`. A new workflow is empty: its REActions are added when it is updated.
+
+### Update a workflow
+
+`PUT /workflows/{id}` (login required) replaces the content of a workflow:
+
+```json
+{
+  "name": "Morning",
+  "enable": true,
+  "reactions": [
+    {"type": "discord.post_message", "params": {"content": "Mail: {{previous.subject}}"}}
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `name` | required, 1 to 50 characters, spaces around are removed |
+| `enable` | optional: left as it is when missing |
+| `reactions` | required, at most 50. They **replace all the previous ones**, in the order given (send the whole list, `[]` removes them all) |
+| `reactions[].type` | a REAction key listed in `GET /reactions` |
+| `reactions[].params` | the JSON of that REAction (see its `params_schema`). `{{...}}` placeholders are accepted, they are filled when the workflow runs |
+
+| Answer | When |
+|---|---|
+| `200` | the workflow with its `reactions` |
+| `404` | the workflow does not exist **or belongs to someone else** |
+| `422` | wrong shape, or an unknown / invalid REAction: `detail[0].loc` is `["body", "reactions", <index>]` and nothing has changed |
+| `401` | not logged in |
+
+Everything is saved in one transaction: either the whole update is applied, or nothing. The action
+(trigger) of the workflow is not part of this route.

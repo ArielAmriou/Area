@@ -5,12 +5,45 @@ commits the transaction.
 """
 
 from collections.abc import Sequence
+from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.models.node import Node
 from app.models.workflow import Workflow
+
+
+def create_workflow(db: Session, user_id: int, name: str) -> Workflow:
+    """Add a workflow for the user to the session (the caller commits)."""
+    workflow = Workflow(user_id=user_id, name=name)
+    db.add(workflow)
+    db.flush()
+    return workflow
+
+
+def get_user_workflow(db: Session, user_id: int, workflow_id: int) -> Workflow | None:
+    """The workflow, only if it belongs to the user."""
+    return db.scalar(
+        select(Workflow).where(Workflow.id == workflow_id, Workflow.user_id == user_id)
+    )
+
+
+def replace_workflow_nodes(
+    db: Session, workflow_id: int, nodes: Sequence[tuple[str, dict[str, Any]]]
+) -> list[Node]:
+    """Replace all the nodes of the workflow by `nodes` (type, params), in order.
+
+    Positions are numbered from 0. The caller commits.
+    """
+    db.execute(delete(Node).where(Node.workflow_id == workflow_id))
+    new_nodes = [
+        Node(workflow_id=workflow_id, position=position, type=type_, params=params)
+        for position, (type_, params) in enumerate(nodes)
+    ]
+    db.add_all(new_nodes)
+    db.flush()
+    return new_nodes
 
 
 def get_workflow_user_id(db: Session, workflow_id: int) -> int | None:

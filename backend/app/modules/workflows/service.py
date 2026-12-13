@@ -6,14 +6,55 @@ history) belongs here, not in the hooks module.
 """
 
 import asyncio
+import datetime as dt
 from typing import Any
 
+from pydantic import ValidationError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.database import SessionLocal
-from app.modules.connectors import run_reaction
+from app.models.node import Node
+from app.models.workflow import Workflow
+from app.modules.connectors import run_reaction, validate_reaction
 
-from .repository import get_workflow_nodes, get_workflow_user_id
+from .repository import get_workflow_nodes, get_workflow_user_id, replace_workflow_nodes
+from .schemas import WorkflowUpdate
+
+
+class InvalidReactionError(ValueError):
+    """A REAction of an update is unknown or has invalid parameters."""
+
+    def __init__(self, index: int, message: str) -> None:
+        super().__init__(message)
+        self.index = index
+        self.message = message
+
+
+def update_workflow(
+    db: Session, workflow: Workflow, update: WorkflowUpdate
+) -> list[Node]:
+    """Apply an update: name, switch, and the REActions, which replace the old ones.
+
+    Every REAction is checked first: if one is invalid, `InvalidReactionError`
+    is raised and nothing has changed. The caller commits.
+    """
+    for index, reaction in enumerate(update.reactions):
+        try:
+            validate_reaction(reaction.type, reaction.params)
+        except ValidationError as error:
+            first = error.errors()[0]
+            where = ".".join(str(part) for part in first["loc"])
+            raise InvalidReactionError(index, f"{where}: {first['msg']}") from None
+        except ValueError as error:
+            raise InvalidReactionError(index, str(error)) from None
+
+    workflow.name = update.name
+    if update.enable is not None:
+        workflow.enable = update.enable
+    workflow.updated_at = dt.datetime.now(dt.UTC)  # the nodes changed too
+    return replace_workflow_nodes(
+        db, workflow.id, [(r.type, r.params) for r in update.reactions]
+    )
 
 
 def run_workflow(
