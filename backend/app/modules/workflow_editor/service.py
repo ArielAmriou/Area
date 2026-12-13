@@ -4,7 +4,7 @@ from app.models.hook import Hook
 from app.models.node import Node
 from app.models.workflow import Workflow
 from app.modules.hooks import get_workflow_hook, remove_workflow_hook, set_workflow_hook
-from app.modules.workflows import update_workflow
+from app.modules.workflows import get_workflow_nodes, update_workflow
 
 from .schemas import WorkflowSave
 
@@ -28,3 +28,8 @@ def save_workflow(
         hook = set_workflow_hook(db, workflow.id, body.action)
     nodes = update_workflow(db, workflow, body)
     return nodes, hook
+
+
+def load_workflow(db: Session, workflow: Workflow) -> tuple[list[Node], Hook | None]:
+    """The REAction nodes of the workflow, in order, and its action's hook (if any)."""
+    return list(get_workflow_nodes(db, workflow.id)), get_workflow_hook(db, workflow.id)

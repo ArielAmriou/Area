@@ -303,11 +303,12 @@ curl http://localhost:8000/actions -H "Authorization: Bearer $TOKEN"
 | Route | Login | Body | Returns |
 |---|---|---|---|
 | `GET /workflows/?skip=0&limit=100` | required | none | the workflows of the logged-in user, ordered by `id` (`limit` between 1 and 100) |
+| `GET /workflows/{id}` | required | none | one whole workflow of the logged-in user: `id`, `name`, `enable`, `created_at`, `updated_at`, `action` (`null` if none) and `reactions`, in order<br>`404` if it does not exist **or belongs to someone else** |
 | `POST /workflows/` | required | JSON: `{"name": "Morning"}` (1 to 50 characters, spaces around are removed) | `201` the created workflow<br>`422` invalid name |
 
 Each workflow has `id`, `name`, `enable`, `created_at` and `updated_at`. The user comes from the
 token (`Authorization: Bearer ...`): the client sends no email or id, so nobody can read the
-workflows of someone else, and the body of a `POST` cannot choose the owner. Without a valid
+workflows of someone else, and the body of a `POST` cannot choose the owner. `GET /workflows/` lists the workflows without their content; `GET /workflows/{id}` returns one with its action and REActions, in the same shape as the answer of `PUT /workflows/{id}` (below), so a client can load a workflow, edit it and send it back. Without a valid
 token, the answer is `401`. A new workflow is empty: its action and its REActions are set when it is saved with `PUT` (below).
 
 ### Update a workflow

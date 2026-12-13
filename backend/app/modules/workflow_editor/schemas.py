@@ -12,5 +12,7 @@ class WorkflowSave(WorkflowUpdate):
     action: ActionNode | None = None
 
 
-class WorkflowSaved(WorkflowDetail):
+class WorkflowFull(WorkflowDetail):
+    """A whole workflow: its fields, its action and its REActions, in order."""
+
     action: ActionNode | None

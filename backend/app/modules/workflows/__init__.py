@@ -4,6 +4,7 @@ from .repository import (
     create_workflow,
     get_user_workflow,
     get_user_workflows,
+    get_workflow_nodes,
     get_workflow_user_id,
 )
 from .router import router
@@ -19,6 +20,7 @@ __all__ = [
     "create_workflow",
     "get_user_workflow",
     "get_user_workflows",
+    "get_workflow_nodes",
     "get_workflow_user_id",
     "router",
     "run_workflow",
