@@ -3,10 +3,11 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import decode_access_token
+from app.core.config import settings
+from app.core.security import ACCESS_TOKEN_COOKIE, decode_access_token
 from app.models import User
 
-from .helpers import PASSWORD, login, register
+from .helpers import PASSWORD, auth_header, login, register
 
 # --- /auth/register ---
 
@@ -228,3 +229,90 @@ def test_login_token_works_on_a_protected_route(client: TestClient) -> None:
 
     assert response.status_code == 200
     assert response.json()["email"] == "alice@example.com"
+
+
+# --- auth cookie ---
+
+
+def test_login_sets_an_httponly_cookie(client: TestClient) -> None:
+    user = register(client, "alice@example.com")
+
+    response = client.post(
+        "/auth/login", data={"username": "alice@example.com", "password": PASSWORD}
+    )
+
+    assert response.status_code == 200
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith(f"{ACCESS_TOKEN_COOKIE}=")
+    assert "HttpOnly" in cookie
+    assert "SameSite=lax" in cookie
+    assert "Path=/" in cookie
+    assert f"Max-Age={settings.access_token_expire_minutes * 60}" in cookie
+    assert ("Secure" in cookie) == settings.cookie_secure
+    # Same token as in the body.
+    token = response.cookies[ACCESS_TOKEN_COOKIE]
+    assert token == response.json()["access_token"]
+    assert decode_access_token(token) == str(user["id"])
+
+
+def test_failed_login_sets_no_cookie(client: TestClient) -> None:
+    register(client, "alice@example.com")
+
+    response = client.post(
+        "/auth/login",
+        data={"username": "alice@example.com", "password": "wrong-password"},
+    )
+
+    assert response.status_code == 401
+    assert "set-cookie" not in response.headers
+
+
+def test_cookie_works_on_a_protected_route(client: TestClient) -> None:
+    register(client, "alice@example.com")
+    login(client, "alice@example.com")  # the client keeps the cookie
+
+    response = client.get("/users/me")
+
+    assert response.status_code == 200
+    assert response.json()["email"] == "alice@example.com"
+
+
+def test_invalid_cookie_is_rejected(client: TestClient) -> None:
+    register(client, "alice@example.com")
+    client.cookies.set(ACCESS_TOKEN_COOKIE, "not-a-jwt")
+
+    response = client.get("/users/me")
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Could not validate credentials"
+
+
+def test_bearer_header_wins_over_cookie(client: TestClient) -> None:
+    register(client, "alice@example.com")
+    register(client, "bob@example.com")
+    alice_token = login(client, "alice@example.com")
+    login(client, "bob@example.com")  # the cookie now holds Bob's token
+
+    response = client.get("/users/me", headers=auth_header(alice_token))
+
+    assert response.status_code == 200
+    assert response.json()["email"] == "alice@example.com"
+
+
+def test_logout_clears_the_cookie(client: TestClient) -> None:
+    register(client, "alice@example.com")
+    login(client, "alice@example.com")
+
+    response = client.post("/auth/logout")
+
+    assert response.status_code == 204
+    cookie = response.headers["set-cookie"]
+    assert cookie.startswith(f'{ACCESS_TOKEN_COOKIE}=""')
+    assert "Max-Age=0" in cookie
+    assert client.get("/users/me").status_code == 401
+
+
+def test_logout_without_cookie_is_fine(client: TestClient) -> None:
+    response = client.post("/auth/logout")
+
+    assert response.status_code == 204
