@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.hook import Hook
 from app.models.node import Node
 from app.models.workflow import Workflow
 
@@ -210,3 +211,202 @@ def test_needs_a_login(client: TestClient) -> None:
     response = client.put("/workflows/1", json={"name": "w", "reactions": []})
 
     assert response.status_code == 401
+
+
+# --- the action (hook) of the workflow ---
+
+EVERY_5_MIN = {"type": "timer.every", "params": {"type": "minutes", "minutes": 5}}
+EVERY_DAY = {
+    "type": "timer.every",
+    "params": {"type": "day", "time": "08:00", "timezone": "Europe/Paris"},
+}
+
+
+def _hooks(db: Session, workflow_id: int) -> list[Hook]:
+    db.expire_all()
+    return list(db.scalars(select(Hook).where(Hook.workflow_id == workflow_id)))
+
+
+def _save(
+    client: TestClient, headers: dict[str, str], workflow_id: int, **fields: Any
+) -> Any:
+    body = {"name": "w", "reactions": []} | fields
+    return client.put(f"/workflows/{workflow_id}", json=body, headers=headers)
+
+
+def test_sets_the_action_and_schedules_its_first_run(
+    client: TestClient, db: Session
+) -> None:
+    user_id, headers = _user(client, "alice@example.com")
+    workflow_id = _workflow(db, user_id)
+
+    response = _save(client, headers, workflow_id, action=EVERY_5_MIN)
+
+    assert response.status_code == 200
+    assert response.json()["action"] == EVERY_5_MIN
+    [hook] = _hooks(db, workflow_id)
+    assert (hook.type, hook.params, hook.enable) == (
+        "timer.every",
+        EVERY_5_MIN["params"],
+        True,
+    )
+    assert hook.next_run_at is not None
+
+
+def test_a_workflow_without_action_says_null(client: TestClient, db: Session) -> None:
+    user_id, headers = _user(client, "alice@example.com")
+    workflow_id = _workflow(db, user_id)
+
+    response = _save(client, headers, workflow_id)
+
+    assert response.json()["action"] is None
+    assert _hooks(db, workflow_id) == []
+
+
+def test_a_new_action_replaces_the_old_one(client: TestClient, db: Session) -> None:
+    user_id, headers = _user(client, "alice@example.com")
+    workflow_id = _workflow(db, user_id)
+    _save(client, headers, workflow_id, action=EVERY_5_MIN)
+
+    response = _save(client, headers, workflow_id, action=EVERY_DAY)
+
+    assert response.json()["action"] == EVERY_DAY
+    [hook] = _hooks(db, workflow_id)
+    assert hook.params == EVERY_DAY["params"]
+
+
+def test_saving_the_same_action_keeps_the_hook_untouched(
+    client: TestClient, db: Session
+) -> None:
+    user_id, headers = _user(client, "alice@example.com")
+    workflow_id = _workflow(db, user_id)
+    _save(client, headers, workflow_id, action=EVERY_5_MIN)
+    [hook] = _hooks(db, workflow_id)
+    hook.state = {"last_seen": 42}
+    db.commit()
+    hook_id = hook.id
+
+    _save(client, headers, workflow_id, name="renamed", action=EVERY_5_MIN)
+
+    [same] = _hooks(db, workflow_id)
+    assert (same.id, same.state) == (hook_id, {"last_seen": 42})
+
+
+def test_a_missing_action_keeps_the_current_one(
+    client: TestClient, db: Session
+) -> None:
+    user_id, headers = _user(client, "alice@example.com")
+    workflow_id = _workflow(db, user_id)
+    _save(client, headers, workflow_id, action=EVERY_5_MIN)
+
+    response = _save(client, headers, workflow_id, name="renamed")
+
+    assert response.json()["action"] == EVERY_5_MIN
+    assert len(_hooks(db, workflow_id)) == 1
+
+
+def test_a_null_action_removes_it(client: TestClient, db: Session) -> None:
+    user_id, headers = _user(client, "alice@example.com")
+    workflow_id = _workflow(db, user_id)
+    _save(client, headers, workflow_id, action=EVERY_5_MIN)
+
+    response = _save(client, headers, workflow_id, action=None)
+
+    assert response.json()["action"] is None
+    assert _hooks(db, workflow_id) == []
+
+
+def test_saving_again_a_one_off_action_that_already_ran_is_accepted(
+    client: TestClient, db: Session
+) -> None:
+    user_id, headers = _user(client, "alice@example.com")
+    workflow_id = _workflow(db, user_id)
+    in_ten = {"type": "timer.once", "params": {"type": "in", "minutes": 10}}
+    _save(client, headers, workflow_id, action=in_ten)
+    [hook] = _hooks(db, workflow_id)
+    hook.next_run_at = None  # it ran: nothing left
+    db.commit()
+
+    response = _save(client, headers, workflow_id, name="renamed", action=in_ten)
+
+    assert response.status_code == 200
+    assert _hooks(db, workflow_id)[0].next_run_at is None
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        {"type": "nope.nothing", "params": {}},
+        {"type": "timer.every", "params": {"type": "minutes", "minutes": 0}},
+        {"type": "timer.every", "params": {}},
+        {
+            "type": "timer.once",
+            "params": {"type": "at", "at": "2000-01-01T00:00:00+00:00"},
+        },
+    ],
+)
+def test_a_bad_action_is_refused_and_nothing_changes(
+    client: TestClient, db: Session, action: dict[str, Any]
+) -> None:
+    user_id, headers = _user(client, "alice@example.com")
+    workflow_id = _workflow(db, user_id)
+    _save(
+        client,
+        headers,
+        workflow_id,
+        name="kept",
+        action=EVERY_5_MIN,
+        reactions=[_discord("kept")],
+    )
+
+    response = _save(
+        client,
+        headers,
+        workflow_id,
+        name="changed",
+        action=action,
+        reactions=[_discord("changed")],
+    )
+
+    assert response.status_code == 422
+    detail = response.json()["detail"]
+    assert detail[0]["loc"] == ["body", "action"]
+    assert detail[0]["msg"]
+    db.expire_all()
+    assert db.get(Workflow, workflow_id).name == "kept"  # type: ignore[union-attr]
+    assert _nodes(db, workflow_id) == [(0, "discord.post_message", {"content": "kept"})]
+    [hook] = _hooks(db, workflow_id)
+    assert hook.params == EVERY_5_MIN["params"]
+
+
+def test_a_bad_reaction_cancels_the_new_action_too(
+    client: TestClient, db: Session
+) -> None:
+    user_id, headers = _user(client, "alice@example.com")
+    workflow_id = _workflow(db, user_id)
+
+    response = _save(
+        client,
+        headers,
+        workflow_id,
+        action=EVERY_5_MIN,
+        reactions=[{"type": "nope.nothing", "params": {}}],
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "reactions", 0]
+    assert _hooks(db, workflow_id) == []
+
+
+def test_the_action_of_someone_else_s_workflow_is_not_touched(
+    client: TestClient, db: Session
+) -> None:
+    _, alice = _user(client, "alice@example.com")
+    bob_id, bob = _user(client, "bob@example.com")
+    bobs = _workflow(db, bob_id)
+    _save(client, bob, bobs, action=EVERY_5_MIN)
+
+    response = _save(client, alice, bobs, action=None)
+
+    assert response.status_code == 404
+    assert len(_hooks(db, bobs)) == 1

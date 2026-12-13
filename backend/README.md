@@ -303,21 +303,27 @@ curl http://localhost:8000/actions -H "Authorization: Bearer $TOKEN"
 | Route | Login | Body | Returns |
 |---|---|---|---|
 | `GET /workflows/?skip=0&limit=100` | required | none | the workflows of the logged-in user, ordered by `id` (`limit` between 1 and 100) |
+| `GET /workflows/{id}` | required | none | one whole workflow of the logged-in user: `id`, `name`, `enable`, `created_at`, `updated_at`, `action` (`null` if none) and `reactions`, in order<br>`404` if it does not exist **or belongs to someone else** |
+| `DELETE /workflows/{id}` | required | none | `204` no content: the workflow, its action, its REActions and its history are deleted, and the action is not checked any more<br>`404` if it does not exist **or belongs to someone else** |
 | `POST /workflows/` | required | JSON: `{"name": "Morning"}` (1 to 50 characters, spaces around are removed) | `201` the created workflow<br>`422` invalid name |
 
 Each workflow has `id`, `name`, `enable`, `created_at` and `updated_at`. The user comes from the
 token (`Authorization: Bearer ...`): the client sends no email or id, so nobody can read the
-workflows of someone else, and the body of a `POST` cannot choose the owner. Without a valid
-token, the answer is `401`. A new workflow is empty: its REActions are added when it is updated.
+workflows of someone else, and the body of a `POST` cannot choose the owner. `GET /workflows/` lists the workflows without their content; `GET /workflows/{id}` returns one with its action and REActions, in the same shape as the answer of `PUT /workflows/{id}` (below), so a client can load a workflow, edit it and send it back. Without a valid
+token, the answer is `401`. A new workflow is empty: its action and its REActions are set when it is saved with `PUT` (below).
 
 ### Update a workflow
 
-`PUT /workflows/{id}` (login required) replaces the content of a workflow:
+`PUT /workflows/{id}` saves the whole content of a workflow: its name, its action (the trigger)
+and its REActions. Login required.
+
+#### Body
 
 ```json
 {
   "name": "Morning",
   "enable": true,
+  "action": {"type": "timer.every", "params": {"type": "day", "time": "08:00", "timezone": "Europe/Paris"}},
   "reactions": [
     {"type": "discord.post_message", "params": {"content": "Mail: {{previous.subject}}"}}
   ]
@@ -328,16 +334,71 @@ token, the answer is `401`. A new workflow is empty: its REActions are added whe
 |---|---|
 | `name` | required, 1 to 50 characters, spaces around are removed |
 | `enable` | optional: left as it is when missing |
+| `action` | optional, the trigger of the workflow: **missing** keeps the current one, **`null`** removes it, an object `{"type", "params"}` replaces it. `type` is a key listed in `GET /actions`. The first run is scheduled when it is saved; saving the same action again changes nothing |
 | `reactions` | required, at most 50. They **replace all the previous ones**, in the order given (send the whole list, `[]` removes them all) |
 | `reactions[].type` | a REAction key listed in `GET /reactions` |
-| `reactions[].params` | the JSON of that REAction (see its `params_schema`). `{{...}}` placeholders are accepted, they are filled when the workflow runs |
+| `reactions[].params` | the JSON of that REAction. `{{...}}` placeholders are accepted, they are filled when the workflow runs |
+
+Send the whole list of REActions every time, not only what changed. A workflow without an action
+is never triggered.
+
+#### Answers
 
 | Answer | When |
 |---|---|
-| `200` | the workflow with its `reactions` |
+| `200` | the saved workflow: `id`, `name`, `enable`, `created_at`, `updated_at`, `action` (`null` if none) and `reactions` |
 | `404` | the workflow does not exist **or belongs to someone else** |
-| `422` | wrong shape, or an unknown / invalid REAction: `detail[0].loc` is `["body", "reactions", <index>]` and nothing has changed |
+| `422` | wrong shape, or an unknown / invalid action or REAction (see below). Nothing has changed |
 | `401` | not logged in |
 
-Everything is saved in one transaction: either the whole update is applied, or nothing. The action
-(trigger) of the workflow is not part of this route.
+For an unknown or invalid action or REAction, `detail[0].loc` tells which one and `detail[0].msg`
+why. If both are wrong, only the action is reported:
+
+```json
+{"detail": [{"loc": ["body", "action"], "msg": "minutes.minutes: Input should be greater than or equal to 1"}]}
+{"detail": [{"loc": ["body", "reactions", 1], "msg": "unknown reaction: nope.x"}]}
+```
+
+A `timer.once` whose date is already past is refused (`"this action would never run: its date is past"`).
+Everything is saved in one transaction: either the whole update is applied, or nothing.
+
+#### How to use it
+
+1. **Log in** and keep the token (see [Authentication](#authentication)). Every request below sends
+   `Authorization: Bearer <token>`. In Postman, put it in the **Authorization** tab, not in the body.
+2. **Find the keys and the JSON to send.** `GET /actions` and `GET /reactions` list every `type`
+   with its `params_schema`; `GET /about.json` gives the same grouped by service.
+3. **Create the workflow**, then keep its `id`:
+
+   ```bash
+   curl -X POST http://localhost:8000/workflows/ -H "Authorization: Bearer $TOKEN" \
+     -H 'Content-Type: application/json' -d '{"name": "Morning"}'
+   ```
+
+4. **Save its content:**
+
+   ```bash
+   curl -X PUT http://localhost:8000/workflows/1 -H "Authorization: Bearer $TOKEN" \
+     -H 'Content-Type: application/json' -d '{
+       "name": "Morning",
+       "action": {"type": "timer.every", "params": {"type": "minutes", "minutes": 5}},
+       "reactions": [
+         {"type": "discord.post_message", "params": {"content": "Hello {{previous_node}}"}}
+       ]
+     }'
+   ```
+
+5. **Change it later** by sending the whole body again. What you can do with `action`:
+
+   | You want | Send |
+   |---|---|
+   | change only the name or the REActions, keep the trigger | no `action` field |
+   | change the trigger | `"action": {"type": "timer.once", "params": {"type": "in", "minutes": 10}}` |
+   | remove the trigger (the workflow stops running) | `"action": null` |
+
+The Timer `params` (`type` `minutes`, `day`, `week`, `month`, `at` or `in`) are listed in
+[docs/SERVICES.md](../docs/SERVICES.md#22-timer-actions). To use the output of the previous node in a
+REAction, see [Placeholders in `params`](../docs/backend/ADD_AND_RUN_REACTIONS.md#placeholders-in-params).
+
+The route is in the `workflow_editor` module (`app/modules/workflow_editor/`), which calls the
+`workflows` and `hooks` modules ([ADR-0012](../docs/adr/0012-save-a-workflow-with-its-action-and-reactions.md)).
