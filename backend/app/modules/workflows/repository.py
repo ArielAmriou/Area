@@ -46,6 +46,11 @@ def replace_workflow_nodes(
     return new_nodes
 
 
+def get_workflow(db: Session, workflow_id: int) -> Workflow | None:
+    """The workflow `workflow_id`, or None if it does not exist."""
+    return db.get(Workflow, workflow_id)
+
+
 def get_workflow_user_id(db: Session, workflow_id: int) -> int | None:
     """The id of the user who owns the workflow, or None if it does not exist."""
     return db.scalar(select(Workflow.user_id).where(Workflow.id == workflow_id))

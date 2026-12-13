@@ -17,12 +17,12 @@ def factory(db: Session) -> sessionmaker[Session]:
     return sessionmaker(bind=db.get_bind(), expire_on_commit=False)
 
 
-def add_workflow(db: Session, *keys: str) -> int:
+def add_workflow(db: Session, *keys: str, enable: bool = True) -> int:
     """A workflow with nodes at positions 0, 1... in `keys` order, inserted in reverse."""
     user = User(email="workflow@example.com", hashed_password="x")
     db.add(user)
     db.flush()
-    workflow = Workflow(user_id=user.id, name="test")
+    workflow = Workflow(user_id=user.id, name="test", enable=enable)
     db.add(workflow)
     db.flush()
     for position, key in reversed(list(enumerate(keys))):
@@ -83,3 +83,20 @@ def test_deleted_workflow_runs_nothing(
     monkeypatch.setattr(workflows_service, "run_reaction", reaction)
 
     run_workflow(999, {"n": 1}, factory)
+
+
+def test_turned_off_workflow_runs_nothing(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workflow_id = add_workflow(db, "never.reached", enable=False)
+    calls: list[str] = []
+
+    async def reaction(key: str, *args: Any) -> dict[str, Any]:
+        calls.append(key)
+        return {}
+
+    monkeypatch.setattr(workflows_service, "run_reaction", reaction)
+
+    run_workflow(workflow_id, {"n": 1}, factory)
+
+    assert calls == []

@@ -17,7 +17,7 @@ from app.models.node import Node
 from app.models.workflow import Workflow
 from app.modules.connectors import run_reaction, validate_reaction
 
-from .repository import get_workflow_nodes, get_workflow_user_id, replace_workflow_nodes
+from .repository import get_workflow, get_workflow_nodes, replace_workflow_nodes
 from .schemas import WorkflowUpdate
 
 
@@ -66,12 +66,13 @@ def run_workflow(
 
     The nodes are loaded first, and the REActions run with no database
     connection open, since they call external services. Does nothing if the
-    workflow was deleted or has no node.
+    workflow was deleted, is turned off or has no node.
     """
     with session_factory() as db:
-        user_id = get_workflow_user_id(db, workflow_id)
-        if user_id is None:
+        workflow = get_workflow(db, workflow_id)
+        if workflow is None or not workflow.enable:
             return
+        user_id = workflow.user_id
         nodes = [
             (node.type, dict(node.params))
             for node in get_workflow_nodes(db, workflow_id)
