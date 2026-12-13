@@ -8,8 +8,8 @@ import { createWorkflow } from "../../api/automations";
 import { initialsOf, useCurrentUser } from "../../hooks/useCurrentUser";
 
 /**
- * First step of a new automation: its name. The server creates it empty; choosing what starts
- * it and what it does will come with the automation editor.
+ * First step of a new automation: its name. The server creates it empty, then the editor opens
+ * to add its steps.
  */
 function NewAutomation() {
   const user = useCurrentUser();
@@ -23,9 +23,10 @@ function NewAutomation() {
     setError(null);
     setPending(true);
     try {
-      const status = await createWorkflow(name);
-      if (status === 201) {
-        navigate("/");
+      const { status, workflow } = await createWorkflow(name);
+      if (workflow) {
+        // A new workflow has no step yet: the editor knows its steps are all on screen.
+        navigate(`/automations/${workflow.id}/edit`, { state: { isNew: true } });
         return;
       }
       setError(status === 422 ? "This name can't be used. Try another one." : "Something went wrong. Try again.");

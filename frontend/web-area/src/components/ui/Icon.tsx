@@ -21,6 +21,10 @@ const paths = {
   notConnected: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M8 12h8"],
   logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"],
   info: ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 16v-4M12 8h.01"],
+  arrowLeft: ["M19 12H5M12 19l-7-7 7-7"],
+  check: ["m5 12 5 5L20 7"],
+  close: ["M18 6 6 18M6 6l12 12"],
+  trash: ["M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"],
 } as const;
 
 export type IconName = keyof typeof paths;

@@ -28,9 +28,14 @@ const known: Record<string, { name: string; tile: FlowStep }> = {
   timer: { name: "Timer", tile: { kind: "timer" } },
 };
 
+/** Display name and tile of a service, from its key in the server ("discord", "google_drive"). */
+export function serviceLook(key: string): { name: string; tile: FlowStep } {
+  const fallbackName = key.charAt(0).toUpperCase() + key.slice(1).replace(/_/g, " ");
+  return known[key] ?? { name: fallbackName, tile: fallbackName.charAt(0) };
+}
+
 function toService(entry: ServiceEntry): Service {
-  const fallbackName = entry.name.charAt(0).toUpperCase() + entry.name.slice(1).replace(/_/g, " ");
-  const { name, tile } = known[entry.name] ?? { name: fallbackName, tile: fallbackName.charAt(0) };
+  const { name, tile } = serviceLook(entry.name);
   return {
     id: entry.name,
     name,

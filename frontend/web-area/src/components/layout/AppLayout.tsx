@@ -12,15 +12,17 @@ type AppLayoutProps = {
   initials: string;
   /** Narrower main column, for pages with little content. */
   narrow?: boolean;
+  /** No column: the page spans the whole width and sets its own spacing (the automation editor). */
+  fullWidth?: boolean;
   children: ReactNode;
 };
 
 /** Frame of every signed-in page: black top bar with the navigation, then the page column. */
-function AppLayout({ initials, narrow = false, children }: AppLayoutProps) {
+function AppLayout({ initials, narrow = false, fullWidth = false, children }: AppLayoutProps) {
   const { pathname } = useLocation();
 
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-10 border-b border-bar-line bg-bar text-bar-ink">
         <div className="mx-auto flex max-w-256 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-2 sm:px-8 sm:py-3">
           <Logo className="text-bar-ink" />
@@ -59,11 +61,15 @@ function AppLayout({ initials, narrow = false, children }: AppLayoutProps) {
           </NavLink>
         </div>
       </header>
-      <main
-        className={`mx-auto flex flex-col gap-6 px-4 pt-8 pb-14 sm:px-8 sm:pt-10 sm:pb-16 ${narrow ? "max-w-220" : "max-w-256"}`}
-      >
-        {children}
-      </main>
+      {fullWidth ? (
+        <main className="flex grow flex-col">{children}</main>
+      ) : (
+        <main
+          className={`mx-auto flex w-full flex-col gap-6 px-4 pt-8 pb-14 sm:px-8 sm:pt-10 sm:pb-16 ${narrow ? "max-w-220" : "max-w-256"}`}
+        >
+          {children}
+        </main>
+      )}
     </div>
   );
 }

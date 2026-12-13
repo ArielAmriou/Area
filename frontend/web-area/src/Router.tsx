@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route } from "react-router";
 import App from "./pages/status/App";
 import Home from "./pages/home/Home";
 import NewAutomation from "./pages/automations/NewAutomation";
+import EditAutomation from "./pages/automations/EditAutomation";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import Services from "./pages/services/Services";
@@ -12,7 +13,8 @@ const routes: { [route: string] : React.JSX.Element; } = {
     "/login": <Login/>,
     "/register": <Register/>,
     "/services": <Services/>,
-    "/automations/new": <NewAutomation/>
+    "/automations/new": <NewAutomation/>,
+    "/automations/:id/edit": <EditAutomation/>
 };
 
 function Router() {

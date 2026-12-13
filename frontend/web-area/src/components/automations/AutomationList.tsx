@@ -45,7 +45,7 @@ function AutomationRow({ automation, onToggle }: AutomationRowProps) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <OnOffSwitch isOn={isOn} label={name} onChange={onToggle} />
-        <RouterLink aria-label={`Edit ${name}`} className={iconButton} data-tip="Edit" to="/automations/edit">
+        <RouterLink aria-label={`Edit ${name}`} className={iconButton} data-tip="Edit" to={`/automations/${automation.id}/edit`}>
           <Icon name="pencil" />
         </RouterLink>
       </div>

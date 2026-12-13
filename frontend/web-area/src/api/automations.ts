@@ -68,8 +68,57 @@ export async function listWorkflows(): Promise<Workflow[] | null> {
   }
 }
 
-/** HTTP status of the answer: 201 on success. Throws only when the server can't be reached. */
-export async function createWorkflow(name: string): Promise<number> {
-  const { response } = await client.POST("/workflows/", { body: { name } });
-  return response.status;
+/** The workflow `id` of the signed-in account: undefined if it has none with this id, null if the server can't be reached. */
+export async function getWorkflow(id: number): Promise<Workflow | undefined | null> {
+  // The server has no route for one workflow yet: it is picked from the list.
+  const list = await listWorkflows();
+  return list && list.find((workflow) => workflow.id === id);
+}
+
+/**
+ * Creates an empty workflow. Answers the HTTP status (201 on success) and the new workflow.
+ * Throws only when the server can't be reached.
+ */
+export async function createWorkflow(name: string): Promise<{ status: number; workflow?: Workflow }> {
+  const { data, response } = await client.POST("/workflows/", { body: { name } });
+  return { status: response.status, workflow: data };
+}
+
+export type CatalogItem = components["schemas"]["CatalogItem"];
+export type ReactionNode = components["schemas"]["ReactionNode"];
+
+/** The REActions a step can run, or null if the server can't be reached. */
+export async function listReactions(): Promise<CatalogItem[] | null> {
+  try {
+    const { data } = await client.GET("/reactions");
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export type SaveResult =
+  | { ok: true; workflow: Workflow }
+  /** `step`: index of the REAction the server refused, when it says which one. */
+  | { ok: false; status: number; message?: string; step?: number };
+
+type ErrorDetail = { loc?: (string | number)[]; msg?: string }[] | string;
+
+/**
+ * Saves a workflow: name, switch and its REActions, which replace all the saved ones.
+ * Throws only when the server can't be reached.
+ */
+export async function saveWorkflow(
+  id: number,
+  update: { name: string; enable: boolean; reactions: ReactionNode[] },
+): Promise<SaveResult> {
+  const { data, error, response } = await client.PUT("/workflows/{workflow_id}", {
+    params: { path: { workflow_id: id } },
+    body: update,
+  });
+  if (data) return { ok: true, workflow: data };
+  const detail = (error as { detail?: ErrorDetail } | undefined)?.detail;
+  const first = Array.isArray(detail) ? detail[0] : undefined;
+  const step = first?.loc?.[1] === "reactions" && typeof first.loc[2] === "number" ? first.loc[2] : undefined;
+  return { ok: false, status: response.status, message: first?.msg, step };
 }

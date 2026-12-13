@@ -1,5 +1,9 @@
+/* React Flow puts its styles in the "xyflow" layer: after Tailwind's base, before its utilities. */
+@layer theme, base, xyflow, components, utilities;
+
 @import "tailwindcss";
 @import "@heroui/styles";
+@import "@xyflow/react/style.css";
 
 /* AREA design system tokens mapped onto HeroUI theme variables. */
 :root,
