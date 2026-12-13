@@ -39,16 +39,39 @@ ActionCheck = Callable[
 ActionNextRun = Callable[[Any, dt.datetime, dt.datetime | None], dt.datetime | None]
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Action:
+    """An action the user can pick as the trigger of a workflow.
+
+    `service`, `name` and `description` are shown to the user in the catalogue
+    (`GET /actions`, see `router.py`).
+    """
+
+    service: str
+    name: str
+    description: str
     model: type[BaseModel]
     check: ActionCheck
     next_run: ActionNextRun
 
 
 ACTIONS: dict[str, Action] = {
-    "timer.every": Action(EveryJson, check_timer, next_every),
-    "timer.once": Action(OnceJson, check_timer, next_once),
+    "timer.every": Action(
+        service="timer",
+        name="Every",
+        description="Run the workflow regularly: every N minutes, day, week or month.",
+        model=EveryJson,
+        check=check_timer,
+        next_run=next_every,
+    ),
+    "timer.once": Action(
+        service="timer",
+        name="Once",
+        description="Run the workflow once, at a given date or after a delay.",
+        model=OnceJson,
+        check=check_timer,
+        next_run=next_once,
+    ),
 }
 
 
@@ -103,9 +126,45 @@ ReactionFunction = Callable[
     [Any, int, dict[str, Any] | None], Awaitable[dict[str, Any]]
 ]
 
-REACTIONS: dict[str, tuple[type[BaseModel], ReactionFunction]] = {
-    "discord.post_message": (DiscordJson, run_post_message),
+
+@dataclass(frozen=True, kw_only=True)
+class Reaction:
+    """A REAction the user can add to a workflow.
+
+    `service`, `name` and `description` are shown to the user in the catalogue
+    (`GET /reactions`, see `router.py`).
+    """
+
+    service: str
+    name: str
+    description: str
+    model: type[BaseModel]
+    run: ReactionFunction
+
+
+REACTIONS: dict[str, Reaction] = {
+    "discord.post_message": Reaction(
+        service="discord",
+        name="Post a message",
+        description="Send a message to a Discord channel through a webhook.",
+        model=DiscordJson,
+        run=run_post_message,
+    ),
 }
+
+
+def validate_reaction(key: str, params: dict[str, Any]) -> None:
+    """Check that `key` is a known REAction and that `params` fit its model.
+
+    Nothing is run. The placeholders (`{{previous.name}}`) are not filled: they
+    only get their value when the REAction runs.
+
+    Raises `ValueError` if the key is unknown or if `params` are invalid
+    (`pydantic.ValidationError` is a `ValueError`).
+    """
+    if key not in REACTIONS:
+        raise ValueError(f"unknown reaction: {key}")
+    REACTIONS[key].model.model_validate(params)
 
 
 async def run_reaction(
@@ -128,6 +187,7 @@ async def run_reaction(
     """
     if key not in REACTIONS:
         raise ValueError(f"unknown reaction: {key}")
-    model, function = REACTIONS[key]
+    reaction = REACTIONS[key]
     filled = fill_params(params, previous_node)
-    return await function(model.model_validate(filled), user_id, previous_node)
+    validated = reaction.model.model_validate(filled)
+    return await reaction.run(validated, user_id, previous_node)

@@ -64,7 +64,7 @@ We choose **option 2**, in `backend/app/modules/connectors/registry.py`, because
 
 ### Neutral
 
-- Actions use the same pattern in the same file: `ACTIONS` maps a key to an `Action(model, check, next_run)`.
+- Actions use the same pattern in the same file: `ACTIONS` maps a key to an `Action(service, name, description, model, check, next_run)`. `REACTIONS` maps a key to a `Reaction(service, name, description, model, run)`. The catalogue routes `GET /actions` and `GET /reactions` (`connectors/router.py`) are read from these two dictionaries, with the JSON Schema of each `model`: there is no second list.
   - `check(params, user_id: int, state: dict) -> (list[dict], dict)` returns the new events (empty: nothing triggered, each event runs the workflow once) and the new state of the hook (for example the last item seen). The worker calls it through `check_action(key, params, user_id, state)`.
   - `next_run(params, after: datetime, created_at: datetime | None) -> datetime | None` returns when to check again; `None` means never again. The scheduler calls it through `next_run_at(key, params, after, created_at)`.
   - Example: the timer always triggers and its next run depends on its `type`; a polling action (such as new GitHub PRs) calls the service in `check`, keeps the last PR seen in `state`, and runs again 1 minute later.
