@@ -5,7 +5,7 @@ import AppLayout from "../../components/layout/AppLayout";
 import FormAlert from "../../components/form/FormAlert";
 import { pageTitle, primaryButton, secondaryButton, surface } from "../../components/ui/styles";
 import { createWorkflow } from "../../api/automations";
-import { initialsOf, useCurrentUser } from "../../hooks/useCurrentUser";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 /**
  * First step of a new automation: its name. The server creates it empty, then the editor opens
@@ -37,7 +37,7 @@ function NewAutomation() {
   };
 
   return (
-    <AppLayout narrow initials={user ? initialsOf(user.email) : "…"}>
+    <AppLayout narrow user={user}>
       <h1 className={pageTitle}>New automation</h1>
 
       <Form className={`${surface} flex flex-col gap-6 p-8 max-sm:p-4`} onSubmit={onSubmit}>
