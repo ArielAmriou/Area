@@ -8,7 +8,7 @@ from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.models.hook import Hook
@@ -45,3 +45,29 @@ def save_hook_run(
         .where(Hook.id == hook_id)
         .values(state=state, next_run_at=next_run_at)
     )
+
+
+def get_workflow_hook(db: Session, workflow_id: int) -> Hook | None:
+    """The hook (action) of the workflow, or None if it has none."""
+    return db.scalar(select(Hook).where(Hook.workflow_id == workflow_id).limit(1))
+
+
+def delete_workflow_hooks(db: Session, workflow_id: int) -> None:
+    """Delete every hook of the workflow."""
+    db.execute(delete(Hook).where(Hook.workflow_id == workflow_id))
+
+
+def add_hook(
+    db: Session,
+    workflow_id: int,
+    type_: str,
+    params: dict[str, Any],
+    next_run_at: datetime | None,
+) -> Hook:
+    """Add a hook to the session (the caller commits)."""
+    hook = Hook(
+        workflow_id=workflow_id, type=type_, params=params, next_run_at=next_run_at
+    )
+    db.add(hook)
+    db.flush()
+    return hook
