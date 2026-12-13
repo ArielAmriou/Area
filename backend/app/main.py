@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .core.scheduler import create_scheduler
 from .core.worker import Workers
-from .modules import auth, connectors, health, users
+from .modules import auth, connectors, health, users, workflows
 from .modules.connectors import discord
 
 CORS_ORIGINS = [
@@ -55,4 +55,5 @@ app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(connectors.router)
+app.include_router(workflows.router)
 app.include_router(discord.router)
