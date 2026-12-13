@@ -1,25 +1,29 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { API_URL, getHealth } from '../src/api'
+import { describe, expect, it, vi } from 'vitest'
+import { API_URL, client } from '../src/api/client'
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-})
+/** A fetch that answers `body` with `status`, to pass to one request of the client. */
+function fakeFetch(status: number, body: unknown) {
+  return vi.fn().mockResolvedValue(
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }),
+  )
+}
 
-describe('api', () => {
+describe('api client', () => {
   it('calls the backend health route with the session cookie', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ status: 'ok', database: 'ok' }), { status: 200 }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = fakeFetch(200, { status: 'ok', database: 'ok' })
 
-    await expect(getHealth()).resolves.toEqual({ status: 'ok', database: 'ok' })
-    expect(fetchMock.mock.calls[0][0]).toBe(`${API_URL}/health`)
-    expect(fetchMock.mock.calls[0][1].credentials).toBe('include')
+    const { data } = await client.GET('/health', { fetch: fetchMock })
+
+    expect(data).toEqual({ status: 'ok', database: 'ok' })
+    const request = fetchMock.mock.calls[0][0] as Request
+    expect(request.url).toBe(`${API_URL}/health`)
+    expect(request.credentials).toBe('include')
   })
 
-  it('throws when the backend answers with an error', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 503 })))
+  it('gives no data when the backend answers with an error', async () => {
+    const { data, response } = await client.GET('/health', { fetch: fakeFetch(503, {}) })
 
-    await expect(getHealth()).rejects.toThrow('GET /health failed: 503')
+    expect(data).toBeUndefined()
+    expect(response.status).toBe(503)
   })
 })

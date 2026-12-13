@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
-import { API_URL, getHealth } from './api'
+import { API_URL, client } from '../../api/client'
 
 function App() {
   const [backend, setBackend] = useState('checking...')
 
   useEffect(() => {
-    getHealth()
-      .then((health) => setBackend(`${health.status} (database: ${health.database})`))
+    client
+      .GET('/health')
+      .then(({ data }) =>
+        setBackend(data ? `${data.status} (database: ${data.database})` : 'unreachable'),
+      )
       .catch(() => setBackend('unreachable'))
   }, [])
 

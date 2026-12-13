@@ -1,0 +1,185 @@
+/* React Flow puts its styles in the "xyflow" layer: after Tailwind's base, before its utilities. */
+@layer theme, base, xyflow, components, utilities;
+
+@import "tailwindcss";
+@import "@heroui/styles";
+@import "@xyflow/react/style.css";
+
+/* AREA design system tokens mapped onto HeroUI theme variables. */
+:root,
+.light,
+[data-theme="light"] {
+  --background: #f7f7f5;
+  --foreground: #16181d;
+  --surface: #ffffff;
+  --surface-foreground: var(--foreground);
+  --muted: #4a4f59;
+
+  /* HeroUI "accent" is the design's "primary": main action, links. */
+  --accent: #1747a6;
+  --accent-foreground: #ffffff;
+  --link: var(--accent);
+  --focus: #16181d;
+
+  --danger: #b42318;
+  --danger-foreground: #ffffff;
+  --success: #005f73;
+  --success-foreground: #ffffff;
+  --warning: #7a4d00;
+  --warning-foreground: #ffffff;
+
+  /* Pale fills of alerts and highlighted rows (HeroUI would mix them from the colors above). */
+  --accent-soft: #e6eefc;
+  --danger-soft: #fdecea;
+  --success-soft: #e0f2f5;
+  --warning-soft: #fff3d6;
+
+  /* Gray outline of controls in their "off" state (switch track). */
+  --stroke: #8a8f98;
+
+  /* Black top bar of signed-in pages (same in light and dark). */
+  --bar: #16181d;
+  --bar-line: #33373e;
+  --bar-ink: #f2f3f5;
+  --bar-muted: #b8bcc4;
+  --bar-hover: #1b1e23;
+
+  /* Card outlines and dividers. */
+  --border: #d9dad6;
+  --separator: #d9dad6;
+
+  /* "Signal" identity: hard 2px ink edges and offset ink shadows. */
+  --edge: var(--foreground);
+  /* Page title highlighter band: where the yellow starts and stops, top to bottom. */
+  --highlight-top: 58%;
+  --highlight-bottom: 92%;
+
+  /* Inputs: 2px ink border, 10px radius. */
+  --field-background: #ffffff;
+  --field-foreground: var(--foreground);
+  --field-placeholder: var(--muted);
+  --field-border: var(--edge);
+  --field-border-width: 2px;
+  --field-radius: 10px;
+
+  /* Brand yellow: logo tile and highlights only. */
+  --brand: #ffc629;
+  --brand-foreground: #16181d;
+  --sunken: #eeeeea;
+}
+
+.dark,
+[data-theme="dark"] {
+  --background: #111316;
+  --foreground: #f2f3f5;
+  --surface: #1b1e23;
+  --muted: #b8bcc4;
+  --accent: #8fb4ff;
+  --accent-foreground: #0b1a3a;
+  --focus: #ffc629;
+  --danger: #ff9b8f;
+  --danger-foreground: #3d1714;
+  --success: #6fd3e6;
+  --success-foreground: #10313a;
+  --warning: #ffc95c;
+  --warning-foreground: #3a2a06;
+  --accent-soft: #1c2a47;
+  --danger-soft: #3d1714;
+  --success-soft: #10313a;
+  --warning-soft: #3a2a06;
+  --stroke: #8a909b;
+  --bar: #0b0c0e;
+  --border: #33373e;
+  --separator: #33373e;
+  --edge: var(--foreground);
+  --highlight-top: 82%;
+  --highlight-bottom: 96%;
+  --field-background: #1b1e23;
+  --field-border: var(--edge);
+  --sunken: #0b0c0e;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-sunken: var(--sunken);
+  --color-edge: var(--edge);
+  --color-stroke: var(--stroke);
+  --color-bar: var(--bar);
+  --color-bar-line: var(--bar-line);
+  --color-bar-ink: var(--bar-ink);
+  --color-bar-muted: var(--bar-muted);
+  --color-bar-hover: var(--bar-hover);
+  --shadow-edge-sm: 3px 3px 0 var(--edge);
+  --shadow-edge: 5px 5px 0 var(--edge);
+}
+
+/* Page title (h1) on a yellow highlighter band. */
+@utility title-highlight {
+  background: linear-gradient(
+    transparent var(--highlight-top),
+    var(--brand) var(--highlight-top),
+    var(--brand) var(--highlight-bottom),
+    transparent var(--highlight-bottom)
+  );
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Hint bubble shown on hover and keyboard focus: <a aria-label="Edit" data-tip="Edit">.
+   The same words must be the element's accessible name. */
+@layer components {
+  [data-tip] {
+    position: relative;
+  }
+  [data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 50%;
+    z-index: 30;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--foreground);
+    color: var(--background);
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 600;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, -4px);
+    transition:
+      opacity 150ms,
+      transform 150ms,
+      visibility 150ms;
+  }
+  [data-tip].tip-end::after {
+    left: auto;
+    right: 0;
+    transform: translateY(-4px);
+  }
+  [data-tip]:hover::after,
+  [data-tip]:focus-visible::after {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+  }
+  [data-tip].tip-end:hover::after,
+  [data-tip].tip-end:focus-visible::after {
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-tip]::after {
+      transition: none;
+    }
+  }
+}
