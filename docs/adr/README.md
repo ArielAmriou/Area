@@ -21,6 +21,7 @@ The detailed evidence (POCs, scoring grids, logs) lives in the spikes under [`sp
 | [0010](0010-dispatch-reactions-through-an-explicit-registry.md) | Dispatch REActions through an explicit registry | backend | Proposed | 2026-12-11 |
 | [0011](0011-link-the-output-of-a-node-to-the-input-of-the-next.md) | Link the output of a node to the input of the next one with placeholders | backend | Proposed | 2026-12-12 |
 | [0012](0012-update-a-workflow-by-replacing-its-reactions.md) | Update a workflow by replacing its REActions in one request | backend | Proposed | 2026-12-13 |
+| [0013](0013-use-caddy-reverse-proxy-for-https.md) | Use a Caddy reverse proxy container for HTTPS | infrastructure | Proposed | 2026-12-13 |
 
 ## Statuses
 
