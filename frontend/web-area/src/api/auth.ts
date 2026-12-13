@@ -22,3 +22,13 @@ export async function register(email: string, password: string): Promise<number>
 export async function logout(): Promise<void> {
   await client.POST("/auth/logout");
 }
+
+/**
+ * Deletes the signed-in account, then removes the session cookie. Answers the HTTP status of the
+ * deletion (204 on success). Throws only when the server can't be reached.
+ */
+export async function deleteAccount(): Promise<number> {
+  const { response } = await client.DELETE("/users/me");
+  if (response.ok) await logout();
+  return response.status;
+}

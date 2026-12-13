@@ -6,6 +6,7 @@ import EditAutomation from "./pages/automations/EditAutomation";
 import Login from "./pages/auth/Login";
 import Register from "./pages/auth/Register";
 import Services from "./pages/services/Services";
+import Profile from "./pages/profile/Profile";
 
 const routes: { [route: string] : React.JSX.Element; } = {
     "/": <Home/>,
@@ -14,7 +15,8 @@ const routes: { [route: string] : React.JSX.Element; } = {
     "/register": <Register/>,
     "/services": <Services/>,
     "/automations/new": <NewAutomation/>,
-    "/automations/:id/edit": <EditAutomation/>
+    "/automations/:id/edit": <EditAutomation/>,
+    "/profile": <Profile/>
 };
 
 function Router() {
