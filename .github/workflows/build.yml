@@ -66,6 +66,9 @@ jobs:
           cp .env.example .env
           # Keep Expo non-interactive in CI
           echo "CI=1" >> .env
+          # Ports 80 and 443 are already taken on the GitHub runner
+          echo "PROXY_HTTP_PORT=8080" >> .env
+          echo "PROXY_HTTPS_PORT=4443" >> .env
       - name: Start the stack
         run: docker compose up -d
       - name: Check the database
@@ -77,7 +80,7 @@ jobs:
       # The web app and the API are only served over HTTPS by the proxy (ADR-0013).
       # -k: the certificate is signed by Caddy's local CA, which the runner doesn't trust.
       - name: Check the web app (through the proxy)
-        run: timeout 180 sh -c 'until curl -fsSk -o /dev/null https://localhost; do sleep 3; done'
+        run: timeout 180 sh -c 'until curl -fsSk -o /dev/null https://localhost:4443; do sleep 3; done'
       - name: Check the API (through the proxy)
         run: timeout 180 sh -c 'until curl -fsSk https://localhost:8443/health; do sleep 3; done'
       - name: Check the mobile app (Metro)
