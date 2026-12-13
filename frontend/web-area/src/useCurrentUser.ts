@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { client } from "./api";
 import type { components } from "./schema";
-import { clearToken, getToken } from "./session";
 
 export type CurrentUser = components["schemas"]["UserRead"];
 
@@ -15,17 +14,12 @@ export function useCurrentUser(): CurrentUser | null {
   const [user, setUser] = useState<CurrentUser | null>(null);
 
   useEffect(() => {
-    if (!getToken()) {
-      navigate("/login", { replace: true });
-      return;
-    }
     let ignore = false;
     client
       .GET("/users/me")
       .then(({ data, response }) => {
         if (ignore) return;
         if (response.status === 401) {
-          clearToken();
           navigate("/login", { replace: true });
         } else if (data) {
           setUser(data);
