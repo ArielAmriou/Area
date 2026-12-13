@@ -2,6 +2,7 @@
 
 from .repository import (
     create_workflow,
+    delete_workflow,
     get_user_workflow,
     get_user_workflows,
     get_workflow_nodes,
@@ -18,6 +19,7 @@ __all__ = [
     "WorkflowRead",
     "WorkflowUpdate",
     "create_workflow",
+    "delete_workflow",
     "get_user_workflow",
     "get_user_workflows",
     "get_workflow_nodes",
