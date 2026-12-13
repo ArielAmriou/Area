@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link as RouterLink } from "react-router";
-import type { Automation, AutomationStatus } from "../../api/automations";
+import { setWorkflowOn, type Automation, type AutomationStatus } from "../../api/automations";
 import Icon, { type IconName } from "../ui/Icon";
 import OnOffSwitch from "../ui/OnOffSwitch";
 import ServiceFlow from "./ServiceFlow";
@@ -53,47 +53,57 @@ function AutomationRow({ automation, onToggle }: AutomationRowProps) {
   );
 }
 
-type AutomationListProps = {
-  initial: Automation[];
-  /**
-   * False locks the switches. The server can only turn an automation on or off by sending its
-   * REActions again, and it does not send them yet: a change would erase them.
-   */
-  canToggle?: boolean;
-};
+type AutomationListProps = { initial: Automation[] };
+
+/** A message under the title: after a switch, with a way to undo it, or when it failed. */
+type Notice = { message: string; undo?: { id: string; isOn: boolean } };
 
 /** The automations of the account, each with its last status, an on/off switch and its links. */
-function AutomationList({ initial, canToggle = true }: AutomationListProps) {
+function AutomationList({ initial }: AutomationListProps) {
   const [automations, setAutomations] = useState(initial);
-  const [undo, setUndo] = useState<{ previous: Automation[]; message: string } | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
 
-  const toggle = (id: string, isOn: boolean) => {
+  const setOn = (id: string, isOn: boolean) =>
+    setAutomations((list) => list.map((a) => (a.id === id ? { ...a, isOn } : a)));
+
+  /** Shown at once, then sent to the server; put back if the server refuses. */
+  const toggle = async (id: string, isOn: boolean, canUndo = true) => {
     const target = automations.find((a) => a.id === id);
     if (!target) return;
-    // TODO: send the change to the server once it can turn an automation on or off alone.
-    setUndo({ previous: automations, message: `${target.name} is ${isOn ? "on" : "off"}.` });
-    setAutomations(automations.map((a) => (a.id === id ? { ...a, isOn } : a)));
+    setOn(id, isOn);
+    setNotice(null);
+    if (await setWorkflowOn(Number(id), isOn)) {
+      setNotice(
+        canUndo ? { message: `${target.name} is ${isOn ? "on" : "off"}.`, undo: { id, isOn: !isOn } } : null,
+      );
+    } else {
+      setOn(id, !isOn);
+      setNotice({ message: `Can't turn ${target.name} ${isOn ? "on" : "off"}. Try again.` });
+    }
   };
 
   return (
     <>
       <div aria-live="polite">
-        {undo && (
-          <div className="flex items-center gap-3 rounded-[10px] border border-accent bg-accent-soft py-2 pr-2 pl-4 text-sm">
-            <span className="text-accent">
-              <Icon name="info" />
+        {notice && (
+          <div
+            className={`flex min-h-16 items-center gap-3 rounded-[10px] border py-2 pr-2 pl-4 text-sm ${
+              notice.undo ? "border-accent bg-accent-soft" : "border-danger bg-danger-soft"
+            }`}
+          >
+            <span className={notice.undo ? "text-accent" : "text-danger"}>
+              <Icon name={notice.undo ? "info" : "failed"} />
             </span>
-            <p className="grow">{undo.message}</p>
-            <button
-              className="h-12 rounded-[10px] px-6 font-semibold hover:bg-sunken"
-              type="button"
-              onClick={() => {
-                setAutomations(undo.previous);
-                setUndo(null);
-              }}
-            >
-              Undo
-            </button>
+            <p className="grow">{notice.message}</p>
+            {notice.undo && (
+              <button
+                className="h-12 rounded-[10px] px-6 font-semibold hover:bg-sunken"
+                type="button"
+                onClick={() => notice.undo && void toggle(notice.undo.id, notice.undo.isOn, false)}
+              >
+                Undo
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -103,7 +113,7 @@ function AutomationList({ initial, canToggle = true }: AutomationListProps) {
           <AutomationRow
             key={automation.id}
             automation={automation}
-            onToggle={canToggle ? (isOn) => toggle(automation.id, isOn) : undefined}
+            onToggle={(isOn) => void toggle(automation.id, isOn)}
           />
         ))}
       </ul>
