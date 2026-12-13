@@ -14,6 +14,9 @@ from .config import settings
 
 password_hash = PasswordHash.recommended()
 
+# Name of the HttpOnly cookie that carries the access token for the web app.
+ACCESS_TOKEN_COOKIE = "access_token"
+
 # Used to spend the same time verifying when the user does not exist (timing attack mitigation).
 DUMMY_HASH = password_hash.hash("dummy-password")
 

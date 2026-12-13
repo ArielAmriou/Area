@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     algorithm: str = "HS384"
     secret_key: str = Field(min_length=48)
     access_token_expire_minutes: int = 30
+    # Send the auth cookie over HTTPS only. Browsers also accept it on http://localhost.
+    cookie_secure: bool = True
 
     postgres_user: str = "area"
     postgres_password: str
