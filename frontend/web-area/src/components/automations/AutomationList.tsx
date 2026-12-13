@@ -41,26 +41,10 @@ function AutomationRow({ automation, onToggle }: AutomationRowProps) {
             {isOn ? (statusLabel ?? "On") : "Off"}
           </span>
           <span className="text-muted">· {isOn ? detail : (offDetail ?? detail)}</span>
-          {shown === "failed" && (
-            <>
-              <span className="text-muted">·</span>
-              <RouterLink className="font-semibold text-link underline underline-offset-4" to="/activity">
-                See what happened
-              </RouterLink>
-            </>
-          )}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <OnOffSwitch isOn={isOn} label={name} onChange={onToggle} />
-        <RouterLink
-          aria-label={`See the activity of ${name}`}
-          className={iconButton}
-          data-tip="See the activity"
-          to="/activity"
-        >
-          <Icon name="activity" />
-        </RouterLink>
         <RouterLink aria-label={`Edit ${name}`} className={iconButton} data-tip="Edit" to="/automations/edit">
           <Icon name="pencil" />
         </RouterLink>

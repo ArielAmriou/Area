@@ -6,7 +6,6 @@ import Logo from "./Logo";
 const navItems: { to: string; label: string; icon: IconName }[] = [
   { to: "/", label: "Automations", icon: "bolt" },
   { to: "/services", label: "Services", icon: "grid" },
-  { to: "/activity", label: "Activity", icon: "activity" },
 ];
 
 type AppLayoutProps = {
