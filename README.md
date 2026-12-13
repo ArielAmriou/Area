@@ -27,7 +27,9 @@ Then open `.env` and fill it in:
 | -------- | ----------- |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `POSTGRES_HOST`, `POSTGRES_PORT` | Database credentials. Change at least the password. |
 | `BACKEND_PORT`, `WEB_PORT`, `MOBILE_PORT` | Ports of the backend (default `8000`), the web client (`5173`) and the Expo dev server (`8081`). Change one if it is already taken on your machine. |
-| `CORS_ORIGINS` | Browser origins allowed to call the backend, comma-separated (default `http://localhost:5173,http://localhost:8081`: the web client and Expo web). If you change `WEB_PORT` or `MOBILE_PORT`, update it too. To open the web client from another device, add `http://<your LAN IP>:<WEB_PORT>`. The native mobile app is not a browser and does not need to be listed. |
+| `CORS_ORIGINS` | Browser origins allowed to call the backend, comma-separated (default `https://localhost,http://localhost:8081`: the web client through the HTTPS proxy, and Expo web). If you change `SITE_ADDRESS` or `MOBILE_PORT`, update it too. The native mobile app is not a browser and does not need to be listed. |
+| `SITE_ADDRESS`, `API_HTTPS_PORT`, `PROXY_HTTP_PORT`, `PROXY_HTTPS_PORT` | HTTPS proxy ([ADR-0013](docs/adr/0013-use-caddy-reverse-proxy-for-https.md)): the host name served over HTTPS (default `localhost`, with a local certificate; a public domain name gets a Let's Encrypt certificate), the HTTPS port of the API (default `8443`) and the host ports of the web client (default `80` for HTTP, redirected to HTTPS, and `443`). Change a port if it is already taken on your machine. |
+| `FORWARDED_ALLOW_IPS` | Proxies whose `X-Forwarded-*` headers the backend trusts (default `*`). |
 | `REACT_NATIVE_PACKAGER_HOSTNAME` | The LAN IP of your computer, so your phone can reach the mobile dev server. Find it with `ip -4 route get 1.1.1.1 \| grep -oP 'src \K[\d.]+'` (Linux) or `ipconfig getifaddr en0` (macOS). |
 | `EXPO_TOKEN` (optional) | Only if you are signed in to the Expo Go app on your phone: create a token on [expo.dev](https://expo.dev) > Account settings > Access tokens, and uncomment the line. |
 
@@ -47,10 +49,18 @@ The first start takes a few minutes (images download and dependency install). Th
 
 | Service | Container | URL |
 | ------- | --------- | --- |
-| Backend | `backend-area` | http://localhost:8000 (API docs: http://localhost:8000/docs) |
-| Web client | `web-area` | http://localhost:5173 |
+| Web client | `web-area` (through `proxy-area`) | https://localhost |
+| Backend | `backend-area` (through `proxy-area`) | https://localhost:8443 (API docs: https://localhost:8443/docs). Plain HTTP for the mobile app: http://localhost:8000 |
 | Mobile client (Expo dev server) | `mobile-area` | `exp://<REACT_NATIVE_PACKAGER_HOSTNAME>:8081` |
 | Database | `postgres-area` | `localhost:5432` |
+
+**Trust the local HTTPS certificate (once):** the proxy signs `localhost` with its own CA. Until your browser trusts it, it shows a security warning. Copy the root certificate out of the container:
+
+```bash
+docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ~/caddy-local-root.crt
+```
+
+Then import `~/caddy-local-root.crt` as a certificate authority: Chrome > Settings > Privacy and security > Security > Manage certificates > Authorities; Firefox > Settings > Privacy & Security > Certificates > View Certificates > Authorities. On Linux, for curl and the system: `sudo cp ~/caddy-local-root.crt /usr/local/share/ca-certificates/ && sudo update-ca-certificates`. If you delete the `caddy_data` volume, the CA changes: do this again.
 
 **Open the mobile app:** install [Expo Go](https://expo.dev/go) on your phone, connect it to the same Wi-Fi as your computer, run `docker compose logs mobile` and scan the QR code.
 

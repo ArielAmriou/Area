@@ -32,8 +32,13 @@ services:
       UV_PROJECT_ENVIRONMENT: /opt/venv
       # Don't write root-owned __pycache__ folders into the mounted folder
       PYTHONDONTWRITEBYTECODE: 1
-      # Browser origins allowed to call the API (default: the web and Expo web clients)
-      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:${WEB_PORT:-5173},http://localhost:${MOBILE_PORT:-8081}}
+      # Browser origins allowed to call the API (default: the web client through
+      # the HTTPS proxy, and Expo web)
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://${SITE_ADDRESS:-localhost},http://localhost:${MOBILE_PORT:-8081}}
+      # Trust the X-Forwarded-* headers set by the proxy, so the API sees the
+      # original https scheme. Read by Uvicorn (https://www.uvicorn.org/settings/#http).
+      # '*' because the proxy's IP is not fixed: see ADR-0013.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-*}
     volumes:
       - ./backend/:/apps/backend
     ports:
@@ -59,9 +64,9 @@ services:
       - ./frontend/web-area/:/apps/web
       - /apps/web/node_modules/
     environment:
-      VITE_API_URL: http://localhost:${BACKEND_PORT:-8000}
-    ports:
-      - "${WEB_PORT:-5173}:${WEB_PORT:-5173}"
+      # The API through the HTTPS proxy
+      VITE_API_URL: https://${SITE_ADDRESS:-localhost}:${API_HTTPS_PORT:-8443}
+    # No published port: the web client is only served over HTTPS, by the proxy.
     command:
       - /bin/bash
       - -c
@@ -100,8 +105,37 @@ services:
         exec setpriv --reuid="$$OWNER" --regid="$$GROUP" --clear-groups \
           env HOME=/tmp bash -c 'bun install --frozen-lockfile && bunx expo start --port ${MOBILE_PORT:-8081}'
 
+  # HTTPS reverse proxy in front of the web client and the API (ADR-0013).
+  # https://hub.docker.com/_/caddy
+  proxy:
+    image: caddy:2-alpine
+    container_name: proxy-area
+    depends_on:
+      - backend
+      - web
+    networks:
+      - areanet
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+      API_HTTPS_PORT: ${API_HTTPS_PORT:-8443}
+      BACKEND_PORT: ${BACKEND_PORT:-8000}
+      WEB_PORT: ${WEB_PORT:-5173}
+    volumes:
+      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificates and the local CA: keep them, or the CA changes on every start
+      - caddy_data:/data
+      - caddy_config:/config
+    ports:
+      # Host ports of the web client (HTTP redirect, HTTPS): change them if
+      # 80 or 443 is already taken on the host (e.g. on the CI runner).
+      - "${PROXY_HTTP_PORT:-80}:80"
+      - "${PROXY_HTTPS_PORT:-443}:443"
+      - "${API_HTTPS_PORT:-8443}:${API_HTTPS_PORT:-8443}"
+
 volumes:
   postgres:
+  caddy_data:
+  caddy_config:
 
 networks:
   areanet:
