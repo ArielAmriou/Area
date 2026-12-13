@@ -174,3 +174,14 @@ export async function setWorkflowOn(id: number, enable: boolean): Promise<boolea
     return false;
   }
 }
+
+/**
+ * Deletes a workflow with its trigger and its steps. Answers the HTTP status (204 on success).
+ * Throws only when the server can't be reached.
+ */
+export async function deleteWorkflow(id: number): Promise<number> {
+  const { response } = await client.DELETE("/workflows/{workflow_id}", {
+    params: { path: { workflow_id: id } },
+  });
+  return response.status;
+}
