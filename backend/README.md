@@ -61,6 +61,38 @@ Add a dependency with `uv add <package>` (`uv add --dev <package>` for dev tools
 
 Code is organised by domain: `app/core/` (database, shared code), `app/models/` (all database tables) and `app/modules/<domain>/` (router, services of one domain). Routes are declared with `APIRouter` in `app/modules/<domain>/router.py`, exposed by the module's `__init__.py`, and registered in `app/main.py` with `app.include_router()`.
 
+To add a REAction to the platform, follow [app/modules/connectors/ADD_AND_RUN_REACTIONS.md](../docs/backend/ADD_AND_RUN_REACTIONS.md).
+
+To add an action, follow [ADD_AND_RUN_ACTIONS.md](../docs/backend/ADD_AND_RUN_ACTIONS.md).
+
+## Scheduler and workers
+
+Hooks are checked inside the API process, with no separate container. The FastAPI lifespan in `app/main.py` starts the workers, then the scheduler, and stops them in the reverse order. Design: [ADR-0009](../docs/adr/0009-use-apscheduler-in-api-process-for-hooks.md).
+
+**Scheduler** (`app/core/scheduler.py`, [APScheduler](https://apscheduler.readthedocs.io/en/3.x/) 3.x): every `TICK_SECONDS`, it calls `schedule_due_hooks()` (`app/modules/hooks/service.py`). That function puts one `HookCheck` in the in-memory queue `hook_queue` (`app/modules/hooks/hook_queue.py`) for each enabled hook whose `next_run_at` has passed and that is not already pending. It does not change `next_run_at`.
+
+**Workers** (`app/core/worker.py`, `WORKER_COUNT` threads): each one takes a check from the queue, runs `run_hook_check()`, then calls `hook_queue.done()` (always, even if the check crashed). `run_hook_check()`:
+
+1. loads the hook, and the workflow owner's `user_id` through the workflows module;
+2. runs the action's `check` (`check_action`, async, through `asyncio.run`) with the hook's `state`;
+3. computes the next run (`next_run_at` of the registry) from now;
+4. saves the new `state` and `next_run_at` in one transaction.
+
+| Case | `state` | `next_run_at` |
+|---|---|---|
+| check OK | new state | next run |
+| action over (`next_run` returns `None`, e.g. `timer.once`) | new state | NULL: never due again, `enable` unchanged |
+| check failed (service down...) | old state, so no event is lost | next run |
+| invalid type or params (`ValueError`) | old state | NULL: the hook stops |
+
+The hooks module only detects events: it hands each one to `run_workflow(workflow_id, event)` from the workflows module (`app/modules/workflows/service.py`), which owns everything about a run (the nodes, their order, and later the execution history). `run_workflow()` runs the workflow's REAction nodes (`nodes` table) in `position` order. The first node gets the event as `previous_node`, and each next node gets the output of the one before (`run_reaction`, placeholders filled by `link_previous_to_next.py`). A failing node stops the rest of that event's chain; the other events still run. The workflows run before the new state is saved: if the API stops in between, the events come back at the next check (they may run twice, never zero times).
+
+The queue lives in memory: checks still waiting when the API stops are lost, but each hook comes back at its `next_run_at`. **Run a single API process**: with several Uvicorn workers or replicas, a due hook can be checked by each process.
+
+Nothing is logged yet: a failed check is silent (logging is still to add). To see that hooks run, watch `next_run_at` move in the `hooks` table.
+
+The tests create `TestClient(app)` without `with`, so the lifespan, the scheduler and the workers do not run in tests. `run_hook_check()` takes a `session_factory`, so `tests/modules/hooks/test_worker.py` runs it on the SQLite test database.
+
 ## Database
 
 PostgreSQL runs in the `db` container. The connection (`app/core/database.py`) is built from the `POSTGRES_*` variables in the root `.env`, read and validated by `app/core/config.py`. `POSTGRES_PASSWORD` is required.
