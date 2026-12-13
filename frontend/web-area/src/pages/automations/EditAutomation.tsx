@@ -15,7 +15,7 @@ import FormAlert from "../../components/form/FormAlert";
 import AppLayout from "../../components/layout/AppLayout";
 import Icon from "../../components/ui/Icon";
 import { iconButton, primaryButton, secondaryButton } from "../../components/ui/styles";
-import { initialsOf, useCurrentUser } from "../../hooks/useCurrentUser";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 const TRIGGER_ID = "trigger";
 
@@ -254,7 +254,7 @@ function EditAutomation() {
   }, [id]);
 
   return (
-    <AppLayout fullWidth initials={user ? initialsOf(user.email) : "…"}>
+    <AppLayout fullWidth user={user}>
       {loaded === null && (
         <div className="p-8">
           <FormAlert message="Can't load the automation. Check your connection and reload the page." />

@@ -8,7 +8,7 @@ import Icon from "../../components/ui/Icon";
 import { pageTitle, primaryButton } from "../../components/ui/styles";
 import { listWorkflows, toAutomation, type Workflow } from "../../api/automations";
 import { ideas } from "../../data/ideas";
-import { initialsOf, useCurrentUser } from "../../hooks/useCurrentUser";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 /** Home page: the account's automations (design 3a), or a first-time invitation when there are none (3b). */
 function Home() {
@@ -30,7 +30,7 @@ function Home() {
   const isEmpty = workflows !== undefined && workflows !== null && automations.length === 0;
 
   return (
-    <AppLayout initials={user ? initialsOf(user.email) : "…"} narrow={isEmpty}>
+    <AppLayout user={user} narrow={isEmpty}>
       {isEmpty ? (
         <>
           <div className="flex flex-col gap-1">

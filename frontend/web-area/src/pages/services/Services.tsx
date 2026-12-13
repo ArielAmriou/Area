@@ -6,7 +6,7 @@ import Icon, { type IconName } from "../../components/ui/Icon";
 import { Tile } from "../../components/automations/ServiceFlow";
 import { iconButton, pageTitle, primaryButton, secondaryButton, surface } from "../../components/ui/styles";
 import { listServices, type Service, type ServiceState } from "../../api/services";
-import { initialsOf, useCurrentUser } from "../../hooks/useCurrentUser";
+import { useCurrentUser } from "../../hooks/useCurrentUser";
 
 const stateStyle: Record<ServiceState, { icon: IconName; color: string; label: string }> = {
   connected: { icon: "success", color: "text-success", label: "Connected" },
@@ -117,7 +117,7 @@ function Services() {
     expired.length > 0 ? `Reconnect ${expired.join(", ")}: the automations that use it are paused.` : null;
 
   return (
-    <AppLayout initials={user ? initialsOf(user.email) : "…"}>
+    <AppLayout user={user}>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <h1 className={pageTitle}>Services</h1>
         {toLink.length > 0 && (

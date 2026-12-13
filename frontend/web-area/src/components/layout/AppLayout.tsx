@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { NavLink, useLocation } from "react-router";
+import type { CurrentUser } from "../../hooks/useCurrentUser";
 import Icon, { type IconName } from "../ui/Icon";
+import AccountMenu from "./AccountMenu";
 import Logo from "./Logo";
 
 const navItems: { to: string; label: string; icon: IconName }[] = [
@@ -9,7 +11,8 @@ const navItems: { to: string; label: string; icon: IconName }[] = [
 ];
 
 type AppLayoutProps = {
-  initials: string;
+  /** The signed-in account, null while it loads. */
+  user: CurrentUser | null;
   /** Narrower main column, for pages with little content. */
   narrow?: boolean;
   /** No column: the page spans the whole width and sets its own spacing (the automation editor). */
@@ -18,7 +21,7 @@ type AppLayoutProps = {
 };
 
 /** Frame of every signed-in page: black top bar with the navigation, then the page column. */
-function AppLayout({ initials, narrow = false, fullWidth = false, children }: AppLayoutProps) {
+function AppLayout({ user, narrow = false, fullWidth = false, children }: AppLayoutProps) {
   const { pathname } = useLocation();
 
   return (
@@ -51,14 +54,7 @@ function AppLayout({ initials, narrow = false, fullWidth = false, children }: Ap
               })}
             </ul>
           </nav>
-          <NavLink
-            aria-label="Account"
-            className="tip-end grid size-12 shrink-0 place-items-center rounded-full border border-bar-line bg-bar-hover text-sm font-bold text-bar-ink no-underline"
-            data-tip="Account"
-            to="/account"
-          >
-            {initials}
-          </NavLink>
+          <AccountMenu user={user} />
         </div>
       </header>
       {fullWidth ? (
