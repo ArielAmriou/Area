@@ -80,13 +80,20 @@ from .schemas import NewPullRequestJson as NewPullRequestJson
 
 ```python
 ACTIONS = {
-    "timer.every": Action(EveryJson, check_timer, next_every),
-    "timer.once": Action(OnceJson, check_timer, next_once),
+    "timer.every": Action(...),
     "github.new_pull_request": Action(
-        NewPullRequestJson, check_new_pull_request, next_new_pull_request
+        service="github",
+        name="New pull request",
+        description="Run the workflow when a pull request is opened.",
+        model=NewPullRequestJson,
+        check=check_new_pull_request,
+        next_run=next_new_pull_request,
     ),
 }
 ```
+
+`service`, `name` and `description` are what the user sees in the catalogue (`GET /actions`).
+The form is built from the JSON Schema of `model`: nothing else to list by hand.
 
 ### 6. Finish
 

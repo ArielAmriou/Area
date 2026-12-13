@@ -47,10 +47,19 @@ from .schemas import DiscordAlert as DiscordAlert
 
 ```python
 REACTIONS = {
-    "discord.post_message": (DiscordJson, run_post_message),
-    "discord.send_alert": (DiscordAlert, run_send_alert),
+    "discord.post_message": Reaction(...),
+    "discord.send_alert": Reaction(
+        service="discord",
+        name="Send an alert",
+        description="Post an alert with a title in a Discord channel.",
+        model=DiscordAlert,
+        run=run_send_alert,
+    ),
 }
 ```
+
+`service`, `name` and `description` are what the user sees in the catalogue (`GET /reactions`).
+The form is built from the JSON Schema of `model`: nothing else to list by hand.
 
 ### 5. Finish
 
