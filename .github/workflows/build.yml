@@ -74,8 +74,12 @@ jobs:
           docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1"'
       - name: Check the backend
         run: timeout 180 sh -c 'until curl -fsS localhost:8000/health; do sleep 3; done'
-      - name: Check the web app
-        run: timeout 180 sh -c 'until curl -fsS -o /dev/null localhost:5173; do sleep 3; done'
+      # The web app and the API are only served over HTTPS by the proxy (ADR-0013).
+      # -k: the certificate is signed by Caddy's local CA, which the runner doesn't trust.
+      - name: Check the web app (through the proxy)
+        run: timeout 180 sh -c 'until curl -fsSk -o /dev/null https://localhost; do sleep 3; done'
+      - name: Check the API (through the proxy)
+        run: timeout 180 sh -c 'until curl -fsSk https://localhost:8443/health; do sleep 3; done'
       - name: Check the mobile app (Metro)
         run: timeout 240 sh -c 'until curl -fsS localhost:8081/status; do sleep 3; done'
       - name: Show logs
