@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { Button, Input, Label, TextField } from "@heroui/react";
-import { Link as RouterLink, useLocation, useParams } from "react-router";
+import { Link as RouterLink, useParams } from "react-router";
 import {
   getWorkflow,
+  listActions,
   listReactions,
   saveWorkflow,
   type CatalogItem,
-  type Workflow,
+  type WorkflowFull,
 } from "../../api/automations";
 import { serviceLook } from "../../api/services";
 import BuilderCanvas, { type CanvasStep } from "../../components/builder/BuilderCanvas";
-import StepPanel, { TriggerPanel, type Step } from "../../components/builder/StepPanel";
+import StepPanel, { type Step } from "../../components/builder/StepPanel";
 import FormAlert from "../../components/form/FormAlert";
 import AppLayout from "../../components/layout/AppLayout";
 import Icon from "../../components/ui/Icon";
@@ -24,13 +25,21 @@ const timeFormat = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-d
 /** Error of a save: a message, and the step it is about when the server says which one. */
 type SaveError = { message: string; stepId?: string };
 
-function Editor({ workflow, reactions, isNew }: { workflow: Workflow; reactions: CatalogItem[]; isNew: boolean }) {
+type Catalog = { actions: CatalogItem[]; reactions: CatalogItem[] };
+
+function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalog }) {
   const [name, setName] = useState(workflow.name);
   const [isRenaming, setRenaming] = useState(false);
   const [isOn, setOn] = useState(workflow.enable);
-  const [steps, setSteps] = useState<Step[]>([]);
-  // The server does not send the saved steps: until a save from this page, they are unknown.
-  const [stepsKnown, setStepsKnown] = useState(isNew);
+  // `type` "" while nothing is chosen.
+  const [trigger, setTrigger] = useState<Step>({
+    id: TRIGGER_ID,
+    type: workflow.action?.type ?? "",
+    params: workflow.action?.params ?? {},
+  });
+  const [steps, setSteps] = useState<Step[]>(() =>
+    workflow.reactions.map(({ type, params }) => ({ id: crypto.randomUUID(), type, params })),
+  );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isPending, setPending] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -49,17 +58,19 @@ function Editor({ workflow, reactions, isNew }: { workflow: Workflow; reactions:
       const result = await saveWorkflow(workflow.id, {
         name,
         enable,
+        action: trigger.type ? { type: trigger.type, params: trigger.params } : null,
         reactions: steps.map(({ type, params }) => ({ type, params })),
       });
       if (result.ok) {
         setOn(result.workflow.enable);
         setSavedAt(new Date());
-        setStepsKnown(true);
         return;
       }
-      const step = result.step !== undefined ? steps[result.step] : undefined;
+      // The trigger is step 1, the REActions come after it.
+      const step = result.step === "action" ? trigger : result.step !== undefined ? steps[result.step] : undefined;
       if (step) {
-        setError({ message: `Step ${result.step! + 2}: ${result.message ?? "check its settings."}`, stepId: step.id });
+        const number = result.step === "action" ? 1 : steps.indexOf(step) + 2;
+        setError({ message: `Step ${number}: ${result.message ?? "check its settings."}`, stepId: step.id });
         setSelectedId(step.id);
       } else if (result.status === 422) {
         setError({ message: result.message ?? "The name can't be used. Try another one." });
@@ -79,16 +90,20 @@ function Editor({ workflow, reactions, isNew }: { workflow: Workflow; reactions:
     setSelectedId(step.id);
   };
 
-  const canvasSteps: CanvasStep[] = steps.map((step) => {
-    const item = reactions.find((reaction) => reaction.key === step.type);
+  const toCanvas = (step: Step, items: CatalogItem[], empty: string): CanvasStep => {
+    const item = items.find((candidate) => candidate.key === step.type);
     return {
       id: step.id,
-      title: item?.name ?? "Choose an action",
+      title: item?.name ?? empty,
       tile: item ? serviceLook(item.service).tile : undefined,
       error: error?.stepId === step.id ? "Check this step" : undefined,
     };
-  });
+  };
+  const canvasSteps = steps.map((step) => toCanvas(step, catalog.reactions, "Choose an action"));
   const selectedIndex = steps.findIndex((step) => step.id === selectedId);
+  const clearError = (id: string) => {
+    if (error?.stepId === id) setError(null);
+  };
 
   return (
     <>
@@ -178,17 +193,6 @@ function Editor({ workflow, reactions, isNew }: { workflow: Workflow; reactions:
 
         <div aria-live="polite" className="flex flex-col gap-3">
           {error && <FormAlert message={error.message} />}
-          {!stepsKnown && (
-            <div className="flex items-center gap-3 rounded-[10px] border border-warning bg-warning-soft py-3 pr-4 pl-4 text-sm">
-              <span className="text-warning">
-                <Icon name="warning" />
-              </span>
-              <p className="grow">
-                Steps saved before aren't shown: the server doesn't send them yet. Saving replaces them with the steps
-                below.
-              </p>
-            </div>
-          )}
         </div>
       </div>
 
@@ -197,28 +201,46 @@ function Editor({ workflow, reactions, isNew }: { workflow: Workflow; reactions:
           <BuilderCanvas
             selectedId={selectedId}
             steps={canvasSteps}
-            trigger={{ id: TRIGGER_ID, title: "Choose what starts it" }}
+            trigger={toCanvas(trigger, catalog.actions, "Choose what starts it")}
             onAdd={addStep}
             onSelect={setSelectedId}
           />
         </div>
         <div className="max-w-110 flex-[1_1_380px]">
-          {selectedId === TRIGGER_ID && <TriggerPanel onClose={() => setSelectedId(null)} />}
+          {selectedId === TRIGGER_ID && (
+            <StepPanel
+              error={error?.stepId === TRIGGER_ID ? error.message : undefined}
+              items={catalog.actions}
+              kind="When"
+              number={1}
+              step={trigger}
+              onChange={(step) => {
+                setTrigger(step);
+                clearError(TRIGGER_ID);
+              }}
+              onClose={() => setSelectedId(null)}
+              onDelete={() => {
+                setTrigger({ id: TRIGGER_ID, type: "", params: {} });
+                clearError(TRIGGER_ID);
+              }}
+            />
+          )}
           {selectedIndex !== -1 && (
             <StepPanel
               error={error?.stepId === selectedId ? error.message : undefined}
+              items={catalog.reactions}
+              kind="Then"
               number={selectedIndex + 2}
-              reactions={reactions}
               step={steps[selectedIndex]}
               onChange={(step) => {
                 setSteps(steps.map((s) => (s.id === step.id ? step : s)));
-                if (error?.stepId === step.id) setError(null);
+                clearError(step.id);
               }}
               onClose={() => setSelectedId(null)}
               onDelete={() => {
                 setSteps(steps.filter((s) => s.id !== selectedId));
                 setSelectedId(null);
-                if (error?.stepId === selectedId) setError(null);
+                clearError(steps[selectedIndex].id);
               }}
             />
           )}
@@ -235,18 +257,18 @@ function Editor({ workflow, reactions, isNew }: { workflow: Workflow; reactions:
 function EditAutomation() {
   const user = useCurrentUser();
   const { id } = useParams();
-  const location = useLocation();
-  const isNew = (location.state as { isNew?: boolean } | null)?.isNew === true;
   // undefined while loading, null when the server can't be reached.
-  const [loaded, setLoaded] = useState<
-    { workflow: Workflow | undefined; reactions: CatalogItem[] } | null | undefined
-  >(undefined);
+  const [loaded, setLoaded] = useState<{ workflow: WorkflowFull | undefined; catalog: Catalog } | null | undefined>(
+    undefined,
+  );
 
   useEffect(() => {
     let ignore = false;
-    Promise.all([getWorkflow(Number(id)), listReactions()]).then(([workflow, reactions]) => {
+    Promise.all([getWorkflow(Number(id)), listActions(), listReactions()]).then(([workflow, actions, reactions]) => {
       if (ignore) return;
-      setLoaded(workflow === null || reactions === null ? null : { workflow, reactions });
+      setLoaded(
+        workflow === null || actions === null || reactions === null ? null : { workflow, catalog: { actions, reactions } },
+      );
     });
     return () => {
       ignore = true;
@@ -270,7 +292,7 @@ function EditAutomation() {
       )}
       {loaded?.workflow && (
         // key: another automation starts a fresh editor.
-        <Editor key={loaded.workflow.id} isNew={isNew} reactions={loaded.reactions} workflow={loaded.workflow} />
+        <Editor key={loaded.workflow.id} catalog={loaded.catalog} workflow={loaded.workflow} />
       )}
     </AppLayout>
   );
