@@ -251,11 +251,61 @@ The change applies to the user's next request, no new login needed.
 | `app/schemas/users.py` | `UserCreate` (request body) and `UserRead` (response) |
 | `app/models/user.py` | `User` database model |
 
+## Catalogue of services, actions and REActions
+
+The server describes what a workflow can use, so the clients never hard-code it
+(`app/modules/connectors/router.py`). Everything is read from the registry
+(`app/modules/connectors/registry.py`): a new action or REAction appears here on its own.
+
+| Route | Login | Returns |
+|---|---|---|
+| `GET /actions` | required | the actions (triggers), as a flat list sorted by key |
+| `GET /reactions` | required | the REActions, as a flat list sorted by key |
+| `GET /about.json` | none | service discovery: every service with its actions and REActions |
+
+An item of `/actions` and `/reactions`:
+
+| Field | Content |
+|---|---|
+| `key` | identifier saved in the database, `<service>.<name>` (for example `timer.every`) |
+| `service` | the service it belongs to (`timer`) |
+| `name`, `description` | what the user sees |
+| `params_schema` | JSON Schema of the parameters, to build the form and check the input |
+
+`/about.json` groups the same items by service:
+
+```json
+{
+  "version": 1,
+  "services": [
+    {
+      "name": "discord",
+      "actions": [],
+      "reactions": [{"key": "discord.post_message", "service": "discord", "...": "..."}]
+    }
+  ]
+}
+```
+
+`version` is the version of this shape: it is raised when the shape changes.
+
+For `/actions` and `/reactions`, log in first (see [Authentication](#authentication)). In Swagger
+(`/docs`), click **Authorize**; with curl:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
+  -d 'username=alice@example.com&password=correct-horse' | python -c "import sys, json; print(json.load(sys.stdin)['access_token'])")
+curl http://localhost:8000/actions -H "Authorization: Bearer $TOKEN"
+```
+
 ## Workflows
 
 | Route | Login | Body | Returns |
 |---|---|---|---|
-| `POST /workflows/` | required | JSON: `{"name": "Morning"}` (1 to 50 characters, spaces around are removed) | `201` the created workflow (`id`, `name`, `enable`, `created_at`, `updated_at`)<br>`401` not logged in<br>`422` invalid name |
+| `GET /workflows/?skip=0&limit=100` | required | none | the workflows of the logged-in user, ordered by `id` (`limit` between 1 and 100) |
+| `POST /workflows/` | required | JSON: `{"name": "Morning"}` (1 to 50 characters, spaces around are removed) | `201` the created workflow<br>`422` invalid name |
 
-The owner is the logged-in user, taken from the token: the body cannot choose it. The new
-workflow is empty (no action, no REAction yet): they are added when the workflow is updated.
+Each workflow has `id`, `name`, `enable`, `created_at` and `updated_at`. The user comes from the
+token (`Authorization: Bearer ...`): the client sends no email or id, so nobody can read the
+workflows of someone else, and the body of a `POST` cannot choose the owner. Without a valid
+token, the answer is `401`. A new workflow is empty: its REActions are added when it is updated.
