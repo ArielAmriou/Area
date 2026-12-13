@@ -141,6 +141,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/about.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * About
+         * @description Service discovery: every service with its actions and REActions.
+         */
+        get: operations["about_about_json_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Actions
+         * @description The actions (triggers) a workflow can start from.
+         */
+        get: operations["list_actions_actions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Reactions
+         * @description The REActions a workflow can run.
+         */
+        get: operations["list_reactions_reactions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Workflows
+         * @description The workflows of the logged-in user, ordered by id.
+         *
+         *     The user comes from the token: the client never sends an email or an id, so
+         *     nobody can read the workflows of someone else.
+         */
+        get: operations["list_my_workflows_workflows__get"];
+        put?: never;
+        /**
+         * Create My Workflow
+         * @description Create an empty workflow for the logged-in user.
+         *
+         *     The owner comes from the token, never from the body. The REActions are added
+         *     later, when the workflow is updated.
+         */
+        post: operations["create_my_workflow_workflows__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{workflow_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update My Workflow
+         * @description Update a workflow of the logged-in user: name, switch and REActions.
+         *
+         *     The REActions of the body replace all the old ones, in the order given: send
+         *     the whole list, not only what changed. A workflow of someone else is
+         *     answered like one that does not exist (`404`). If a REAction is unknown or
+         *     its JSON is invalid, the answer is `422` and nothing is changed.
+         */
+        put: operations["update_my_workflow_workflows__workflow_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/discord/webhook": {
         parameters: {
             query?: never;
@@ -165,6 +280,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** About */
+        About: {
+            /** Version */
+            version: number;
+            /** Services */
+            services: components["schemas"]["ServiceEntry"][];
+        };
         /** Body_login_auth_login_post */
         Body_login_auth_login_post: {
             /** Grant Type */
@@ -188,6 +310,21 @@ export interface components {
              * Format: password
              */
             client_secret?: string | null;
+        };
+        /** CatalogItem */
+        CatalogItem: {
+            /** Key */
+            key: string;
+            /** Service */
+            service: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Params Schema */
+            params_schema: {
+                [key: string]: unknown;
+            };
         };
         /** DiscordJson */
         DiscordJson: {
@@ -214,6 +351,27 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * ReactionNode
+         * @description One REAction of a workflow: its key (`discord.post_message`) and its JSON.
+         */
+        ReactionNode: {
+            /** Type */
+            type: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        /** ServiceEntry */
+        ServiceEntry: {
+            /** Name */
+            name: string;
+            /** Actions */
+            actions: components["schemas"]["CatalogItem"][];
+            /** Reactions */
+            reactions: components["schemas"]["CatalogItem"][];
         };
         /** Token */
         Token: {
@@ -266,6 +424,63 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WorkflowCreate */
+        WorkflowCreate: {
+            /** Name */
+            name: string;
+        };
+        /** WorkflowDetail */
+        WorkflowDetail: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Enable */
+            enable: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Reactions */
+            reactions: components["schemas"]["ReactionNode"][];
+        };
+        /** WorkflowRead */
+        WorkflowRead: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Enable */
+            enable: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * WorkflowUpdate
+         * @description The new content of a workflow. The REActions replace all the previous ones.
+         */
+        WorkflowUpdate: {
+            /** Name */
+            name: string;
+            /** Enable */
+            enable?: boolean | null;
+            /** Reactions */
+            reactions: components["schemas"]["ReactionNode"][];
         };
     };
     responses: never;
@@ -469,6 +684,166 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    about_about_json_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["About"];
+                };
+            };
+        };
+    };
+    list_actions_actions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"][];
+                };
+            };
+        };
+    };
+    list_reactions_reactions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogItem"][];
+                };
+            };
+        };
+    };
+    list_my_workflows_workflows__get: {
+        parameters: {
+            query?: {
+                skip?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_my_workflow_workflows__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_my_workflow_workflows__workflow_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowDetail"];
+                };
             };
             /** @description Validation Error */
             422: {

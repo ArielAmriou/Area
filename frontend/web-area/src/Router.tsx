@@ -1,16 +1,18 @@
 import { BrowserRouter, Routes, Route } from "react-router";
-import App from "./Pages/status/App";
-import Home from "./Pages/home/Home";
-import Login from "./Pages/auth/Login";
-import Register from "./Pages/auth/Register";
-import Services from "./Pages/services/Services";
+import App from "./pages/status/App";
+import Home from "./pages/home/Home";
+import NewAutomation from "./pages/automations/NewAutomation";
+import Login from "./pages/auth/Login";
+import Register from "./pages/auth/Register";
+import Services from "./pages/services/Services";
 
 const routes: { [route: string] : React.JSX.Element; } = {
     "/": <Home/>,
     "/status": <App/>,
     "/login": <Login/>,
     "/register": <Register/>,
-    "/services": <Services/>
+    "/services": <Services/>,
+    "/automations/new": <NewAutomation/>
 };
 
 function Router() {

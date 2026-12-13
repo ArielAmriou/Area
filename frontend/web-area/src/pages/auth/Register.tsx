@@ -1,13 +1,13 @@
 import { useState, type SyntheticEvent } from "react";
 import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { Link as RouterLink, useNavigate } from "react-router";
-import { login, register } from "../../auth";
-import AuthLayout from "../../Components/layout/AuthLayout";
-import FormAlert from "../../Components/form/FormAlert";
-import GoogleIcon from "../../Components/ui/GoogleIcon";
-import OrDivider from "../../Components/form/OrDivider";
-import PasswordField from "../../Components/form/PasswordField";
-import { primaryButton, secondaryButton } from "../../Components/ui/styles";
+import { login, register } from "../../api/auth";
+import AuthLayout from "../../components/layout/AuthLayout";
+import FormAlert from "../../components/form/FormAlert";
+import GoogleIcon from "../../components/ui/GoogleIcon";
+import OrDivider from "../../components/form/OrDivider";
+import PasswordField from "../../components/form/PasswordField";
+import { primaryButton, secondaryButton } from "../../components/ui/styles";
 
 // Same limits as the server's UserCreate schema, checked here only to answer faster.
 const MIN_PASSWORD_LENGTH = 8;

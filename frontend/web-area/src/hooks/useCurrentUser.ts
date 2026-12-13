@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { client } from "./api";
-import type { components } from "./schema";
+import { client } from "../api/client";
+import type { components } from "../api/schema";
 
 export type CurrentUser = components["schemas"]["UserRead"];
 
@@ -36,7 +36,7 @@ export function useCurrentUser(): CurrentUser | null {
   return user;
 }
 
-/** "camille.martin@…" → "CM". */
+/** "pierrick.simon@…" → "PS". */
 export function initialsOf(email: string): string {
   const parts = email.split("@")[0].split(/[._-]+/).filter(Boolean);
   return parts

@@ -1,4 +1,4 @@
-import { client } from "./api";
+import { client } from "./client";
 
 /**
  * HTTP status of the answer: 200 / 201 on success. Throws only when the server can't be reached.

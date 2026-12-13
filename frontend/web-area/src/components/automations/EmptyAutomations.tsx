@@ -1,5 +1,5 @@
 import { Link as RouterLink } from "react-router";
-import type { Idea } from "../../exampleAutomations";
+import type { Idea } from "../../api/automations";
 import Icon from "../ui/Icon";
 import ServiceFlow from "./ServiceFlow";
 import { primaryButton, surface } from "../ui/styles";

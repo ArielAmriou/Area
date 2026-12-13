@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "preview": "vite preview",
-    "generate:api": "openapi-typescript http://localhost:8000/openapi.json -o src/schema.d.ts"
+    "generate:api": "openapi-typescript http://localhost:8000/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
     "@heroui/react": "^3.2.8",

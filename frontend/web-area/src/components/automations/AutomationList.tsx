@@ -1,22 +1,29 @@
 import { useState } from "react";
 import { Link as RouterLink } from "react-router";
-import type { Automation, AutomationStatus } from "../../exampleAutomations";
+import type { Automation, AutomationStatus } from "../../api/automations";
 import Icon, { type IconName } from "../ui/Icon";
 import OnOffSwitch from "../ui/OnOffSwitch";
 import ServiceFlow from "./ServiceFlow";
 import { iconButton, surface } from "../ui/styles";
 
-const statusStyle: Record<AutomationStatus | "off", { icon: IconName; color: string }> = {
+const statusStyle: Record<AutomationStatus | "on" | "off", { icon: IconName; color: string }> = {
   failed: { icon: "failed", color: "text-danger" },
   retrying: { icon: "retry", color: "text-warning" },
   succeeded: { icon: "success", color: "text-success" },
   scheduled: { icon: "scheduled", color: "text-accent" },
+  on: { icon: "success", color: "text-success" },
   off: { icon: "paused", color: "text-muted" },
 };
 
-function AutomationRow({ automation, onToggle }: { automation: Automation; onToggle: (isOn: boolean) => void }) {
+type AutomationRowProps = {
+  automation: Automation;
+  /** Absent when the switch can't be used yet. */
+  onToggle?: (isOn: boolean) => void;
+};
+
+function AutomationRow({ automation, onToggle }: AutomationRowProps) {
   const { name, steps, isOn, status, statusLabel, detail, offDetail } = automation;
-  const shown = isOn ? status : "off";
+  const shown = isOn ? (status ?? "on") : "off";
   const { icon, color } = statusStyle[shown];
 
   return (
@@ -25,13 +32,13 @@ function AutomationRow({ automation, onToggle }: { automation: Automation; onTog
         shown === "failed" ? "bg-danger-soft" : ""
       }`}
     >
-      <ServiceFlow stacked steps={steps} />
+      {steps.length > 0 && <ServiceFlow stacked steps={steps} />}
       <div className="flex min-w-50 grow basis-0 flex-col gap-1">
         <h2 className="text-[17px] leading-6 font-semibold tracking-tight">{name}</h2>
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <span className={`inline-flex items-center gap-1.25 font-semibold whitespace-nowrap ${color}`}>
             <Icon small name={icon} />
-            {isOn ? statusLabel : "Off"}
+            {isOn ? (statusLabel ?? "On") : "Off"}
           </span>
           <span className="text-muted">· {isOn ? detail : (offDetail ?? detail)}</span>
           {shown === "failed" && (
@@ -62,15 +69,24 @@ function AutomationRow({ automation, onToggle }: { automation: Automation; onTog
   );
 }
 
+type AutomationListProps = {
+  initial: Automation[];
+  /**
+   * False locks the switches. The server can only turn an automation on or off by sending its
+   * REActions again, and it does not send them yet: a change would erase them.
+   */
+  canToggle?: boolean;
+};
+
 /** The automations of the account, each with its last status, an on/off switch and its links. */
-function AutomationList({ initial }: { initial: Automation[] }) {
+function AutomationList({ initial, canToggle = true }: AutomationListProps) {
   const [automations, setAutomations] = useState(initial);
   const [undo, setUndo] = useState<{ previous: Automation[]; message: string } | null>(null);
 
   const toggle = (id: string, isOn: boolean) => {
     const target = automations.find((a) => a.id === id);
     if (!target) return;
-    // TODO: send the change to the server once it has an automations API.
+    // TODO: send the change to the server once it can turn an automation on or off alone.
     setUndo({ previous: automations, message: `${target.name} is ${isOn ? "on" : "off"}.` });
     setAutomations(automations.map((a) => (a.id === id ? { ...a, isOn } : a)));
   };
@@ -103,7 +119,7 @@ function AutomationList({ initial }: { initial: Automation[] }) {
           <AutomationRow
             key={automation.id}
             automation={automation}
-            onToggle={(isOn) => toggle(automation.id, isOn)}
+            onToggle={canToggle ? (isOn) => toggle(automation.id, isOn) : undefined}
           />
         ))}
       </ul>

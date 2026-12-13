@@ -4,16 +4,18 @@ type OnOffSwitchProps = {
   /** Accessible name: what the switch turns on and off. */
   label: string;
   isOn: boolean;
-  onChange: (isOn: boolean) => void;
+  /** Absent: the switch shows the state but can't be changed. */
+  onChange?: (isOn: boolean) => void;
 };
 
 /** HeroUI Switch drawn as the design's: gray outline when off, ink track and yellow thumb when on. */
 function OnOffSwitch({ label, isOn, onChange }: OnOffSwitchProps) {
-  return (
+  const control = (
     <Switch
       aria-label={label}
       className="group inline-flex min-h-12 justify-center px-1.5"
-      data-tip={isOn ? "Turn off" : "Turn on"}
+      data-tip={onChange ? (isOn ? "Turn off" : "Turn on") : undefined}
+      isDisabled={!onChange}
       isSelected={isOn}
       onChange={onChange}
     >
@@ -24,6 +26,9 @@ function OnOffSwitch({ label, isOn, onChange }: OnOffSwitchProps) {
       </Switch.Content>
     </Switch>
   );
+
+  // A disabled switch gets no hover, so its hint goes on a wrapper.
+  return onChange ? control : <span data-tip="Can't be changed yet">{control}</span>;
 }
 
 export default OnOffSwitch;
