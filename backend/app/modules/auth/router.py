@@ -8,12 +8,14 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
+from app.core.config import settings
 from app.core.security import (
+    ACCESS_TOKEN_COOKIE,
     DUMMY_HASH,
     create_access_token,
     hash_password,
@@ -30,6 +32,32 @@ from app.schemas.users import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+# HttpOnly: page scripts cannot read the cookie, so an XSS cannot steal the token.
+# SameSite=Lax: the browser does not send it on cross-site POST/PUT/DELETE
+# requests, which blocks CSRF. Secure: HTTPS only (and http://localhost).
+# set and clear must use the same attributes, or the browser keeps the old cookie.
+def set_access_token_cookie(response: Response, token: str) -> None:
+    response.set_cookie(
+        key=ACCESS_TOKEN_COOKIE,
+        value=token,
+        max_age=settings.access_token_expire_minutes * 60,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
+
+
+def clear_access_token_cookie(response: Response) -> None:
+    response.delete_cookie(
+        key=ACCESS_TOKEN_COOKIE,
+        path="/",
+        secure=settings.cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
 
 
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
@@ -56,8 +84,12 @@ def register(user_in: UserCreate, db: DbSession) -> User:
 
 @router.post("/login", response_model=Token)
 def login(
-    form_data: Annotated[OAuth2PasswordRequestForm, Depends()], db: DbSession
+    form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
+    db: DbSession,
+    response: Response,
 ) -> Token:
+    """Log in. The token is set as an HttpOnly cookie (web app) and also
+    returned in the body (mobile app, which sends it as a Bearer header)."""
     login_failed = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Incorrect email or password",
@@ -82,4 +114,13 @@ def login(
     if user is None or not authenticated or not user.is_active:
         raise login_failed
 
-    return Token(access_token=create_access_token(subject=str(user.id)))
+    token = create_access_token(subject=str(user.id))
+    set_access_token_cookie(response, token)
+    return Token(access_token=token)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(response: Response) -> None:
+    """Remove the auth cookie. The JWT itself stays valid until it expires:
+    clients holding it in a Bearer header must drop it themselves."""
+    clear_access_token_cookie(response)

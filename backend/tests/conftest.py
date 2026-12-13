@@ -46,6 +46,7 @@ def client(db: Session) -> Iterator[TestClient]:
 
     app.dependency_overrides[get_db] = _get_db
     try:
-        yield TestClient(app)
+        # HTTPS, so the client sends back the Secure auth cookie like a browser does.
+        yield TestClient(app, base_url="https://testserver")
     finally:
         app.dependency_overrides.clear()
