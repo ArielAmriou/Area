@@ -73,8 +73,8 @@ Two Actions: `timer.every` repeats, `timer.once` runs once. The `type` field of 
 | Every day                | `timer.every` | `"type": "day"`, `time` (HH:MM), `timezone`                      | Repeats.                                                                        |
 | Every week               | `timer.every` | `"type": "week"`, `weekday` (`monday` to `sunday`), `time`, `timezone` | Repeats.                                                                  |
 | Every month              | `timer.every` | `"type": "month"`, `day` (1-31), `time`, `timezone`              | Repeats. In a month that is too short, it runs on the last day.                 |
-| At a fixed date and time | `timer.once`  | `"type": "at"`, `at` (ISO 8601 with UTC offset)                  | Runs once. The hook is then disabled.                                           |
-| In N minutes             | `timer.once`  | `"type": "in"`, `minutes` (≥ 1)                                  | Runs once, N minutes after the workflow is created. The hook is then disabled.  |
+| At a fixed date and time | `timer.once`  | `"type": "at"`, `at` (ISO 8601 with UTC offset)                  | Runs once. The hook then never runs again.                                      |
+| In N minutes             | `timer.once`  | `"type": "in"`, `minutes` (≥ 1)                                  | Runs once, N minutes after the action is saved. The hook then never runs again. |
 
 Example: `{"type": "day", "time": "08:00", "timezone": "Europe/Paris"}`.
 
@@ -117,4 +117,4 @@ These show the concrete use behind each service (*quality over quantity*).
 | Telegram     | Bot `getUpdates` polling or webhook                    | `update_id`              |
 | Timer        | Internal scheduler                                     | workflow id + `fired_at` |
 
-Each processed occurrence is stored so that a hook never treats the same event twice. The one-off Timer action (`timer.once`) disables their hook after the run.
+Each processed occurrence is stored so that a hook never treats the same event twice. The one-off Timer action (`timer.once`) has no next run after its run: its hook never runs again.
