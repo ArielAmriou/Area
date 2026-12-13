@@ -8,6 +8,9 @@ import ParamsForm from "./ParamsForm";
 
 export type Step = { id: string; type: string; params: Record<string, unknown> };
 
+/** A placeholder shown as code in the hint. */
+const code = "rounded-[4px] bg-surface px-1 font-mono text-[13px] text-foreground";
+
 const panelClass = `${surface} flex flex-col gap-6 p-6 max-sm:p-4`;
 
 type PanelHeaderProps = { kind: string; number: number; title: string; item?: CatalogItem; onClose: () => void };
@@ -111,6 +114,16 @@ function StepPanel({ step, kind, number, items, error, onChange, onDelete, onClo
       {item && (
         <>
           <p className="-mt-3 text-sm text-muted">{item.description}</p>
+          {kind === "Then" && (
+            <div className="flex items-start gap-2 rounded-[10px] bg-sunken p-3 text-sm text-muted">
+              <Icon small name="info" />
+              <p>
+                To use what the step before gives, write <code className={code}>{"{{previous.name}}"}</code> in a
+                field, with the name of one of its values, or <code className={code}>{"{{previous_node}}"}</code> for
+                all of them. After a timer: <code className={code}>{"{{previous.date}}"}</code>.
+              </p>
+            </div>
+          )}
           {/* key: a new step or action starts its fields from scratch. */}
           <ParamsForm
             key={`${step.id}-${step.type}`}
