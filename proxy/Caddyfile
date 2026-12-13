@@ -1,0 +1,22 @@
+# HTTPS reverse proxy (ADR-0013). Docs: https://caddyserver.com/docs/caddyfile
+#
+# {$VAR:default} is replaced by the environment variable VAR (set in
+# docker-compose.yml). With SITE_ADDRESS=localhost, Caddy signs the
+# certificates with its own local CA; with a public domain name, it gets them
+# from Let's Encrypt. HTTP on port 80 is redirected to HTTPS.
+
+{
+	# The local CA lives in the caddy_data volume. Caddy cannot install it in
+	# the host's trust store from inside a container: see the README.
+	skip_install_trust
+}
+
+# Web client: https://localhost
+{$SITE_ADDRESS:localhost} {
+	reverse_proxy web:{$WEB_PORT:5173}
+}
+
+# API: https://localhost:8443
+{$SITE_ADDRESS:localhost}:{$API_HTTPS_PORT:8443} {
+	reverse_proxy backend:{$BACKEND_PORT:8000}
+}

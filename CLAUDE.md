@@ -14,7 +14,7 @@ AREA is an automation platform (like IFTTT / Zapier): users connect third-party 
 - `backend/`: FastAPI app. Routes are `APIRouter`s in `app/routers/`, registered in `app/main.py` with `app.include_router()`. Tests in `tests/`.
 - `frontend/web-area/`: React + Vite app (React Compiler enabled). Code in `src/`.
 - `frontend/mobile-area/`: Expo app. Screens and layouts in `src/app/` (Expo Router), other code elsewhere in `src/`. Read `frontend/mobile-area/AGENTS.md` before touching Expo or React Native APIs.
-- `docker-compose.yml`: services `db` (PostgreSQL), `backend`, `web`, `mobile`. Configuration comes from `.env` (template: `.env.example`).
+- `docker-compose.yml`: services `db` (PostgreSQL), `backend`, `web`, `mobile`, `proxy` (Caddy, HTTPS, config in `proxy/Caddyfile`). Configuration comes from `.env` (template: `.env.example`).
 - `docs/specifications/`: the subject PDFs. They are the source of truth for requirements.
 - `docs/adr/`: Architecture Decision Records. Read the relevant ADR before changing a technology choice, and write a new ADR (from `docs/adr/TEMPLATE.md`) for any new architectural decision.
 - `docs/SERVICES.md`, `docs/ADDITIONAL_FEATURES.md`: selected services, actions, reactions and extra features.
@@ -42,7 +42,7 @@ Hook scheduler: APScheduler 3.x inside the API process, started by the FastAPI l
 
 ## Commands
 
-Everything: `docker compose up -d` (backend on :8000, API docs on `/docs`, web on :5173, Expo on :8081, PostgreSQL on :5432). After adding a dependency, `docker compose restart <service>`.
+Everything: `docker compose up -d` (web on https://localhost and API on https://localhost:8443 through the Caddy proxy, [ADR-0013](docs/adr/0013-use-caddy-reverse-proxy-for-https.md); backend also on http://localhost:8000 for the mobile app, API docs on `/docs`, Expo on :8081, PostgreSQL on :5432). After adding a dependency, `docker compose restart <service>`.
 
 | Task | Backend (`backend/`) | Web (`frontend/web-area/`) | Mobile (`frontend/mobile-area/`) |
 | ---- | -------------------- | -------------------------- | -------------------------------- |
