@@ -25,8 +25,7 @@ function NewAutomation() {
     try {
       const { status, workflow } = await createWorkflow(name);
       if (workflow) {
-        // A new workflow has no step yet: the editor knows its steps are all on screen.
-        navigate(`/automations/${workflow.id}/edit`, { state: { isNew: true } });
+        navigate(`/automations/${workflow.id}/edit`);
         return;
       }
       setError(status === 422 ? "This name can't be used. Try another one." : "Something went wrong. Try again.");

@@ -39,22 +39,13 @@ function PanelHeader({ kind, number, title, item, onClose }: PanelHeaderProps) {
   );
 }
 
-/** Settings of the trigger. The server can't store one in a workflow yet. */
-export function TriggerPanel({ onClose }: { onClose: () => void }) {
-  return (
-    <aside aria-labelledby="panel-title" className={panelClass}>
-      <PanelHeader kind="When" number={1} title="What starts it" onClose={onClose} />
-      <p className="text-sm text-muted">
-        Choosing what starts an automation isn't available yet: the server can't save it in an automation for now.
-      </p>
-    </aside>
-  );
-}
-
 type StepPanelProps = {
   step: Step;
+  /** "When" for the trigger, "Then" for a REAction. */
+  kind: "When" | "Then";
   number: number;
-  reactions: CatalogItem[];
+  /** What the step can do: the triggers or the REActions of the catalogue. */
+  items: CatalogItem[];
   /** The server's reason when it refused this step. */
   error?: string;
   onChange: (step: Step) => void;
@@ -62,13 +53,29 @@ type StepPanelProps = {
   onClose: () => void;
 };
 
-/** Settings of a REAction step: what it does, then its parameters. */
-function StepPanel({ step, number, reactions, error, onChange, onDelete, onClose }: StepPanelProps) {
-  const item = reactions.find((reaction) => reaction.key === step.type);
+const texts = {
+  When: {
+    empty: "Choose what starts it",
+    choice: "What starts the automation",
+    footer: "Without it, the automation never runs.",
+    delete: "Remove the trigger",
+  },
+  Then: {
+    empty: "Choose an action",
+    choice: "What the step does",
+    footer: "Steps run from top to bottom.",
+    delete: "Delete the step",
+  },
+};
+
+/** Settings of a step (the trigger or a REAction): what it does, then its parameters. */
+function StepPanel({ step, kind, number, items, error, onChange, onDelete, onClose }: StepPanelProps) {
+  const item = items.find((candidate) => candidate.key === step.type);
+  const text = texts[kind];
 
   return (
     <aside aria-labelledby="panel-title" className={panelClass}>
-      <PanelHeader item={item} kind="Then" number={number} title={item?.name ?? "Choose an action"} onClose={onClose} />
+      <PanelHeader item={item} kind={kind} number={number} title={item?.name ?? text.empty} onClose={onClose} />
 
       {error && (
         <p className="flex items-start gap-1.5 text-sm font-semibold text-danger" role="alert">
@@ -84,16 +91,16 @@ function StepPanel({ step, number, reactions, error, onChange, onDelete, onClose
         value={step.type || null}
         onChange={(key) => onChange({ ...step, type: String(key ?? ""), params: {} })}
       >
-        <Label className="text-sm font-semibold">What the step does</Label>
+        <Label className="text-sm font-semibold">{text.choice}</Label>
         <Select.Trigger className="h-12">
           <Select.Value />
           <Select.Indicator />
         </Select.Trigger>
         <Select.Popover>
           <ListBox>
-            {reactions.map((reaction) => (
-              <ListBox.Item key={reaction.key} id={reaction.key} textValue={reaction.name}>
-                {serviceLook(reaction.service).name} · {reaction.name}
+            {items.map((candidate) => (
+              <ListBox.Item key={candidate.key} id={candidate.key} textValue={candidate.name}>
+                {serviceLook(candidate.service).name} · {candidate.name}
                 <ListBox.ItemIndicator />
               </ListBox.Item>
             ))}
@@ -114,17 +121,20 @@ function StepPanel({ step, number, reactions, error, onChange, onDelete, onClose
         </>
       )}
 
-      <div className="flex items-center justify-between border-t border-separator pt-3">
-        <span className="text-sm text-muted">Steps run from top to bottom.</span>
-        <button
-          aria-label={`Delete step ${number}`}
-          className="tip-end inline-grid size-12 place-items-center rounded-[10px] text-danger hover:bg-sunken"
-          data-tip="Delete the step"
-          type="button"
-          onClick={onDelete}
-        >
-          <Icon name="trash" />
-        </button>
+      <div className="flex min-h-15 items-center justify-between border-t border-separator pt-3">
+        <span className="text-sm text-muted">{text.footer}</span>
+        {/* An empty trigger has nothing to remove. */}
+        {(kind === "Then" || item) && (
+          <button
+            aria-label={kind === "When" ? text.delete : `Delete step ${number}`}
+            className="tip-end inline-grid size-12 place-items-center rounded-[10px] text-danger hover:bg-sunken"
+            data-tip={text.delete}
+            type="button"
+            onClick={onDelete}
+          >
+            <Icon name="trash" />
+          </button>
+        )}
       </div>
     </aside>
   );

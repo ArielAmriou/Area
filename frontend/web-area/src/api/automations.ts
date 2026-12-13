@@ -68,11 +68,22 @@ export async function listWorkflows(): Promise<Workflow[] | null> {
   }
 }
 
-/** The workflow `id` of the signed-in account: undefined if it has none with this id, null if the server can't be reached. */
-export async function getWorkflow(id: number): Promise<Workflow | undefined | null> {
-  // The server has no route for one workflow yet: it is picked from the list.
-  const list = await listWorkflows();
-  return list && list.find((workflow) => workflow.id === id);
+export type WorkflowFull = components["schemas"]["WorkflowFull"];
+
+/**
+ * The workflow `id` of the signed-in account, with its trigger and its REActions: undefined if it
+ * has none with this id, null if the server can't be reached.
+ */
+export async function getWorkflow(id: number): Promise<WorkflowFull | undefined | null> {
+  try {
+    const { data, response } = await client.GET("/workflows/{workflow_id}", {
+      params: { path: { workflow_id: id } },
+    });
+    if (data) return data;
+    return response.status === 404 ? undefined : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -86,6 +97,17 @@ export async function createWorkflow(name: string): Promise<{ status: number; wo
 
 export type CatalogItem = components["schemas"]["CatalogItem"];
 export type ReactionNode = components["schemas"]["ReactionNode"];
+export type ActionNode = components["schemas"]["ActionNode"];
+
+/** The triggers a workflow can start from, or null if the server can't be reached. */
+export async function listActions(): Promise<CatalogItem[] | null> {
+  try {
+    const { data } = await client.GET("/actions");
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /** The REActions a step can run, or null if the server can't be reached. */
 export async function listReactions(): Promise<CatalogItem[] | null> {
@@ -98,19 +120,30 @@ export async function listReactions(): Promise<CatalogItem[] | null> {
 }
 
 export type SaveResult =
-  | { ok: true; workflow: Workflow }
-  /** `step`: index of the REAction the server refused, when it says which one. */
-  | { ok: false; status: number; message?: string; step?: number };
+  | { ok: true; workflow: WorkflowFull }
+  /**
+   * `step`: what the server refused, when it says: "action" for the trigger, or the index of a
+   * REAction.
+   */
+  | { ok: false; status: number; message?: string; step?: "action" | number };
 
 type ErrorDetail = { loc?: (string | number)[]; msg?: string }[] | string;
 
+/** Which part of the body the server refused: "action", the index of a REAction, or undefined. */
+function refusedStep(loc: (string | number)[] | undefined): "action" | number | undefined {
+  if (loc?.[1] === "action") return "action";
+  if (loc?.[1] === "reactions" && typeof loc[2] === "number") return loc[2];
+  return undefined;
+}
+
 /**
- * Saves a workflow: name, switch and its REActions, which replace all the saved ones.
- * Throws only when the server can't be reached.
+ * Saves a workflow: name, switch, trigger and its REActions, which replace all the saved ones.
+ * `action`: null removes the trigger, absent keeps the saved one. Throws only when the server
+ * can't be reached.
  */
 export async function saveWorkflow(
   id: number,
-  update: { name: string; enable: boolean; reactions: ReactionNode[] },
+  update: { name: string; enable: boolean; action?: ActionNode | null; reactions: ReactionNode[] },
 ): Promise<SaveResult> {
   const { data, error, response } = await client.PUT("/workflows/{workflow_id}", {
     params: { path: { workflow_id: id } },
@@ -119,6 +152,25 @@ export async function saveWorkflow(
   if (data) return { ok: true, workflow: data };
   const detail = (error as { detail?: ErrorDetail } | undefined)?.detail;
   const first = Array.isArray(detail) ? detail[0] : undefined;
-  const step = first?.loc?.[1] === "reactions" && typeof first.loc[2] === "number" ? first.loc[2] : undefined;
-  return { ok: false, status: response.status, message: first?.msg, step };
+  return { ok: false, status: response.status, message: first?.msg, step: refusedStep(first?.loc) };
+}
+
+/**
+ * Turns a workflow on or off. The server only changes the switch along with the REActions, so the
+ * saved ones are read first and sent back as they are. The trigger is left out, so it is kept.
+ * Answers true on success.
+ */
+export async function setWorkflowOn(id: number, enable: boolean): Promise<boolean> {
+  const workflow = await getWorkflow(id);
+  if (!workflow) return false;
+  try {
+    const result = await saveWorkflow(id, {
+      name: workflow.name,
+      enable,
+      reactions: workflow.reactions,
+    });
+    return result.ok;
+  } catch {
+    return false;
+  }
 }

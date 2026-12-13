@@ -221,8 +221,9 @@ export interface paths {
          * Create My Workflow
          * @description Create an empty workflow for the logged-in user.
          *
-         *     The owner comes from the token, never from the body. The REActions are added
-         *     later, when the workflow is updated.
+         *     The owner comes from the token, never from the body. The action and the
+         *     REActions are set later, when the workflow is saved (`PUT /workflows/{id}`,
+         *     in the `workflow_editor` module).
          */
         post: operations["create_my_workflow_workflows__post"];
         delete?: never;
@@ -238,17 +239,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
         /**
-         * Update My Workflow
-         * @description Update a workflow of the logged-in user: name, switch and REActions.
+         * Read My Workflow
+         * @description A whole workflow of the logged-in user: its action and its REActions.
+         *
+         *     A workflow of someone else is answered like one that does not exist (`404`).
+         */
+        get: operations["read_my_workflow_workflows__workflow_id__get"];
+        /**
+         * Save My Workflow
+         * @description Save a workflow of the logged-in user: name, switch, action and REActions.
          *
          *     The REActions of the body replace all the old ones, in the order given: send
-         *     the whole list, not only what changed. A workflow of someone else is
-         *     answered like one that does not exist (`404`). If a REAction is unknown or
-         *     its JSON is invalid, the answer is `422` and nothing is changed.
+         *     the whole list, not only what changed. `action` is optional: missing keeps
+         *     the current one, `null` removes it, a value replaces it. A workflow of
+         *     someone else is answered like one that does not exist (`404`). If the action
+         *     or a REAction is unknown or invalid, the answer is `422` and nothing is
+         *     changed.
          */
-        put: operations["update_my_workflow_workflows__workflow_id__put"];
+        put: operations["save_my_workflow_workflows__workflow_id__put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -286,6 +295,18 @@ export interface components {
             version: number;
             /** Services */
             services: components["schemas"]["ServiceEntry"][];
+        };
+        /**
+         * ActionNode
+         * @description The action (trigger) of a workflow: its key (`timer.every`) and its JSON.
+         */
+        ActionNode: {
+            /** Type */
+            type: string;
+            /** Params */
+            params: {
+                [key: string]: unknown;
+            };
         };
         /** Body_login_auth_login_post */
         Body_login_auth_login_post: {
@@ -430,8 +451,11 @@ export interface components {
             /** Name */
             name: string;
         };
-        /** WorkflowDetail */
-        WorkflowDetail: {
+        /**
+         * WorkflowFull
+         * @description A whole workflow: its fields, its action and its REActions, in order.
+         */
+        WorkflowFull: {
             /** Id */
             id: number;
             /** Name */
@@ -450,6 +474,7 @@ export interface components {
             updated_at: string;
             /** Reactions */
             reactions: components["schemas"]["ReactionNode"][];
+            action: components["schemas"]["ActionNode"] | null;
         };
         /** WorkflowRead */
         WorkflowRead: {
@@ -471,16 +496,20 @@ export interface components {
             updated_at: string;
         };
         /**
-         * WorkflowUpdate
-         * @description The new content of a workflow. The REActions replace all the previous ones.
+         * WorkflowSave
+         * @description The new content of a workflow: its name, REActions and, optionally, its action.
+         *
+         *     `action` missing: the current action is kept. `null`: the action is removed.
+         *     A value: it replaces the current action.
          */
-        WorkflowUpdate: {
+        WorkflowSave: {
             /** Name */
             name: string;
             /** Enable */
             enable?: boolean | null;
             /** Reactions */
             reactions: components["schemas"]["ReactionNode"][];
+            action?: components["schemas"]["ActionNode"] | null;
         };
     };
     responses: never;
@@ -821,7 +850,38 @@ export interface operations {
             };
         };
     };
-    update_my_workflow_workflows__workflow_id__put: {
+    read_my_workflow_workflows__workflow_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowFull"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_my_workflow_workflows__workflow_id__put: {
         parameters: {
             query?: never;
             header?: never;
@@ -832,7 +892,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WorkflowUpdate"];
+                "application/json": components["schemas"]["WorkflowSave"];
             };
         };
         responses: {
@@ -842,7 +902,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkflowDetail"];
+                    "application/json": components["schemas"]["WorkflowFull"];
                 };
             };
             /** @description Validation Error */

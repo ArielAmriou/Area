@@ -52,7 +52,7 @@ function Home() {
             <FormAlert message="Can't load your automations. Check your connection and reload the page." />
           )}
           {automations.length > 0 && (
-            <AutomationList canToggle={false} initial={automations} />
+            <AutomationList initial={automations} />
           )}
         </>
       )}
