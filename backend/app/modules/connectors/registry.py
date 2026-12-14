@@ -30,6 +30,7 @@ from pydantic import BaseModel
 
 from .discord import DiscordJson, run_post_message
 from .link_previous_to_next import fill_params
+from .logic import IfJson, run_if
 from .timer import EveryJson, OnceJson, check_timer, next_every, next_once
 
 ActionCheck = Callable[
@@ -149,6 +150,15 @@ REACTIONS: dict[str, Reaction] = {
         description="Send a message to a Discord channel through a webhook.",
         model=DiscordJson,
         run=run_post_message,
+    ),
+    "logic.if": Reaction(
+        service="logic",
+        name="Continue only if",
+        description=(
+            "Compare two values. If the condition is false, the next steps do not run."
+        ),
+        model=IfJson,
+        run=run_if,
     ),
 }
 

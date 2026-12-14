@@ -1,0 +1,97 @@
+"""The condition node `logic.if`, run through the registry."""
+
+import asyncio
+from typing import Any
+
+import pytest
+
+from app.modules.connectors import StopWorkflow, registry
+
+
+def run_if(
+    left: str, operator: str, right: str, previous: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    params = {"left": left, "operator": operator, "right": right}
+    return asyncio.run(registry.run_reaction("logic.if", params, 1, previous))
+
+
+@pytest.mark.parametrize(
+    ("left", "operator", "right"),
+    [
+        ("invoice", "equals", "invoice"),
+        ("invoice", "not_equals", "school"),
+        ("Your invoice of May", "contains", "invoice"),
+        ("Your invoice of May", "not_contains", "school"),
+        ("10", "greater_than", "9.5"),
+        ("-3", "less_than", "2"),
+        ("37", "is_odd", ""),
+        ("-3", "is_odd", ""),
+        ("0", "is_even", ""),
+    ],
+)
+def test_true_condition_passes_the_previous_output_on(
+    left: str, operator: str, right: str
+) -> None:
+    previous = {"subject": "Invoice", "n": 3}
+
+    assert run_if(left, operator, right, previous) == previous
+
+
+@pytest.mark.parametrize(
+    ("left", "operator", "right"),
+    [
+        ("invoice", "equals", "Invoice"),
+        ("a", "not_equals", "a"),
+        ("hello", "contains", "bye"),
+        ("hello", "not_contains", "ell"),
+        ("2", "greater_than", "10"),
+        ("10", "less_than", "2"),
+        ("36", "is_odd", ""),
+        ("7", "is_even", ""),
+    ],
+)
+def test_false_condition_stops_the_workflow(
+    left: str, operator: str, right: str
+) -> None:
+    with pytest.raises(StopWorkflow):
+        run_if(left, operator, right)
+
+
+def test_placeholders_are_filled_before_the_comparison() -> None:
+    previous = {"subject": "New invoice"}
+
+    assert run_if("{{previous.subject}}", "contains", "invoice", previous) == previous
+    with pytest.raises(StopWorkflow):
+        run_if("{{previous.subject}}", "contains", "school", previous)
+
+
+def test_no_previous_node_gives_an_empty_output() -> None:
+    assert run_if("a", "equals", "a") == {}
+
+
+def test_number_comparison_of_a_text_is_an_error() -> None:
+    with pytest.raises(ValueError, match="not a number"):
+        run_if("abc", "greater_than", "1")
+
+
+def test_unknown_operator_is_refused_on_save() -> None:
+    with pytest.raises(ValueError):
+        registry.validate_reaction(
+            "logic.if", {"left": "a", "operator": "matches", "right": "a"}
+        )
+
+
+@pytest.mark.parametrize("left", ["abc", "3.5", ""])
+def test_parity_of_a_non_whole_number_is_an_error(left: str) -> None:
+    with pytest.raises(ValueError, match="not a whole number"):
+        run_if(left, "is_odd", "")
+
+
+def test_right_is_optional() -> None:
+    params = {"left": "{{previous.minute}}", "operator": "is_odd"}
+
+    registry.validate_reaction("logic.if", params)
+    output = asyncio.run(registry.run_reaction("logic.if", params, 1, {"minute": 37}))
+    assert output == {"minute": 37}
+    with pytest.raises(StopWorkflow):
+        asyncio.run(registry.run_reaction("logic.if", params, 1, {"minute": 36}))

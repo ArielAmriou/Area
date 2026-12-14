@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.database import SessionLocal
 from app.models.node import Node
 from app.models.workflow import Workflow
-from app.modules.connectors import run_reaction, validate_reaction
+from app.modules.connectors import StopWorkflow, run_reaction, validate_reaction
 
 from .repository import get_workflow, get_workflow_nodes, replace_workflow_nodes
 from .schemas import WorkflowUpdate
@@ -89,11 +89,14 @@ async def _run_nodes(
     """Run the nodes in order: each one gets the output of the one before.
 
     The first node gets the event. A failing node stops the rest of the chain,
-    since the next nodes depend on its output.
+    since the next nodes depend on its output. A condition node (`logic.if`)
+    that is false stops it too, with `StopWorkflow`: that is not a failure.
     """
     previous: dict[str, Any] = event
     for reaction, params in nodes:
         try:
             previous = await run_reaction(reaction, params, user_id, previous)
+        except StopWorkflow:
+            break
         except Exception:  # noqa: BLE001 - TODO: log it once logging is added
             break

@@ -22,6 +22,7 @@ The detailed evidence (POCs, scoring grids, logs) lives in the spikes under [`sp
 | [0011](0011-link-the-output-of-a-node-to-the-input-of-the-next.md) | Link the output of a node to the input of the next one with placeholders | backend | Proposed | 2026-12-12 |
 | [0012](0012-update-a-workflow-by-replacing-its-reactions.md) | Update a workflow by replacing its REActions in one request | backend | Proposed | 2026-12-13 |
 | [0013](0013-use-caddy-reverse-proxy-for-https.md) | Use a Caddy reverse proxy container for HTTPS | infrastructure | Proposed | 2026-12-13 |
+| [0014](0014-stop-a-workflow-with-a-condition-node.md) | Stop a workflow with a condition node registered as a REAction | backend | Proposed | 2026-12-14 |
 
 ## Statuses
 
