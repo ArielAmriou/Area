@@ -1,31 +1,18 @@
+import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
 
-import { API_URL, getHealth } from "@/api";
+import { getToken } from "@/api/token";
 
+/** Opens the home screen when a token is stored, the login screen otherwise. */
 export default function Index() {
-  const [backend, setBackend] = useState("checking...");
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
 
   useEffect(() => {
-    getHealth()
-      .then((health) => setBackend(`${health.status} (database: ${health.database})`))
-      .catch(() => setBackend("unreachable"));
+    getToken()
+      .then((token) => setSignedIn(token !== null))
+      .catch(() => setSignedIn(false));
   }, []);
 
-  return (
-    <View style={styles.container}>
-      <Text>AREA</Text>
-      <Text>
-        Backend ({API_URL}): {backend}
-      </Text>
-    </View>
-  );
+  if (signedIn === null) return null;
+  return <Redirect href={signedIn ? "/home" : "/login"} />;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});
