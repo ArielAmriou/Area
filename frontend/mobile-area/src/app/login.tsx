@@ -132,6 +132,7 @@ export default function Login() {
             inputMode="email"
             label="Email"
             onChangeText={setEmail}
+            testID="login-email"
             textContentType="emailAddress"
             value={email}
           />
@@ -146,6 +147,7 @@ export default function Login() {
             onChangeText={setPassword}
             onSubmitEditing={onSubmit}
             secret
+            testID="login-password"
             textContentType="password"
             value={password}
           />
@@ -156,6 +158,7 @@ export default function Login() {
             icon={pending ? <ActivityIndicator color={colors.onAccent} /> : undefined}
             label={pending ? "Logging in…" : "Log in"}
             onPress={onSubmit}
+            testID="login-submit"
           />
           <Text style={[styles.small, styles.center, { color: colors.inkMuted }]}>
             No account?{" "}

@@ -20,3 +20,16 @@ bunx tsc --noEmit  # type check
 Add dependencies with `bunx expo install <package>` (not `bun add`): it picks versions compatible with the Expo SDK.
 
 Screens and layouts live in `src/app/`; the rest of the app code goes elsewhere in `src/`.
+
+## Tests
+
+Unit tests (`tests/`) use Jest (`jest-expo`) and [React Native Testing Library](https://oss.callstack.com/react-native-testing-library/): `bun run test`.
+
+End-to-end tests (`e2e/`) use [Playwright](https://playwright.dev/) on the web version of the app, against the real server. With the stack running (`docker compose up -d`):
+
+```bash
+bunx playwright install chromium   # once
+bun run test:e2e
+```
+
+They reuse the Expo server on `http://localhost:8081` (or start one) and create a new account on the server for each run. Set `E2E_API_URL` if the server is not on `http://localhost:8000`.

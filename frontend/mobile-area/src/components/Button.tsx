@@ -8,9 +8,10 @@ type Props = {
   onPress: () => void;
   variant?: "primary" | "secondary";
   icon?: ReactNode;
+  testID?: string;
 };
 
-export function Button({ label, onPress, variant = "primary", icon }: Props) {
+export function Button({ label, onPress, variant = "primary", icon, testID }: Props) {
   const colors = useColors();
   const primary = variant === "primary";
 
@@ -18,6 +19,7 @@ export function Button({ label, onPress, variant = "primary", icon }: Props) {
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
+      testID={testID}
       style={({ pressed }) => [
         styles.button,
         {
