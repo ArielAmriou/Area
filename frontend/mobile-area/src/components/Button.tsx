@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text } from "react-native";
 
-import { radius, space, targetMin, useColors } from "@/theme";
+import { colors, radius, space, targetMin } from "@/theme";
 
 type Props = {
   label: string;
@@ -12,7 +12,6 @@ type Props = {
 };
 
 export function Button({ label, onPress, variant = "primary", icon, testID }: Props) {
-  const colors = useColors();
   const primary = variant === "primary";
 
   return (

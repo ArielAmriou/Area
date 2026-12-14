@@ -4,7 +4,6 @@ import { render, screen, userEvent } from "@testing-library/react-native";
 import { login } from "@/api/auth";
 import { getApiUrl, setApiUrl } from "@/api/client";
 import Login from "@/app/login";
-import { ThemeProvider } from "@/theme";
 
 const mockReplace = jest.fn();
 
@@ -14,7 +13,7 @@ jest.mock("@/api/auth", () => ({ login: jest.fn() }));
 const mockLogin = jest.mocked(login);
 
 async function renderLogin() {
-  await render(<Login />, { wrapper: ThemeProvider });
+  await render(<Login />);
   return userEvent.setup();
 }
 
@@ -34,7 +33,7 @@ describe("login screen", () => {
     expect(mockLogin).not.toHaveBeenCalled();
   });
 
-  it("logs in and opens the home screen", async () => {
+  it("logs in and opens the automations", async () => {
     mockLogin.mockResolvedValue(200);
     const user = await renderLogin();
 
@@ -43,7 +42,7 @@ describe("login screen", () => {
     await user.press(screen.getByRole("button", { name: "Log in" }));
 
     expect(mockLogin).toHaveBeenCalledWith("camille@example.com", "secret");
-    expect(mockReplace).toHaveBeenCalledWith("/home");
+    expect(mockReplace).toHaveBeenCalledWith("/workflows");
   });
 
   it.each([

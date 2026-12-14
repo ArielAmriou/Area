@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
-import { radius, space, targetMin, useColors } from "@/theme";
+import { colors, radius, space, targetMin } from "@/theme";
 
 type Props = Omit<TextInputProps, "style" | "secureTextEntry"> & {
   label: string;
@@ -10,7 +10,6 @@ type Props = Omit<TextInputProps, "style" | "secureTextEntry"> & {
 };
 
 export function TextField({ label, labelAside, secret = false, ...inputProps }: Props) {
-  const colors = useColors();
   const [shown, setShown] = useState(false);
 
   return (

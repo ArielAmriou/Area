@@ -7,11 +7,9 @@ import { login } from "@/api/auth";
 import { getApiUrl, setApiUrl } from "@/api/client";
 import { Button } from "@/components/Button";
 import { TextField } from "@/components/TextField";
-import { ThemeToggle } from "@/components/ThemeToggle";
-import { radius, space, targetMin, useColors } from "@/theme";
+import { colors, radius, space, targetMin } from "@/theme";
 
 export default function Login() {
-  const colors = useColors();
   const [server, setServer] = useState(getApiUrl);
   const [editingServer, setEditingServer] = useState(false);
   const [email, setEmail] = useState("");
@@ -38,7 +36,7 @@ export default function Login() {
     try {
       const status = await login(email.trim(), password);
       if (status === 200) {
-        router.replace("/home");
+        router.replace("/workflows");
         return;
       }
       setError(status === 401 ? "Incorrect email or password." : "Something went wrong. Try again.");
@@ -56,8 +54,6 @@ export default function Login() {
           <Text style={[styles.logoLetter, { color: colors.onAccent }]}>A</Text>
         </View>
         <Text style={[styles.logoText, { color: colors.ink }]}>area</Text>
-        <View style={styles.flex} />
-        <ThemeToggle />
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.flex}>

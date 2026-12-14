@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 import { getToken } from "@/api/token";
 
-/** Opens the home screen when a token is stored, the login screen otherwise. */
+/** Opens the automations screen when a token is stored, the login screen otherwise. */
 export default function Index() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
 
@@ -14,5 +14,5 @@ export default function Index() {
   }, []);
 
   if (signedIn === null) return null;
-  return <Redirect href={signedIn ? "/home" : "/login"} />;
+  return <Redirect href={signedIn ? "/workflows" : "/login"} />;
 }
