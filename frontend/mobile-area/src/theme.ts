@@ -14,6 +14,10 @@ export const colors = {
   dangerSoft: "#fdecea",
   accent: "#ffc629",
   onAccent: "#16181d",
+  // Black navigation bar of the "Signal" identity (same as the web top bar).
+  bar: "#16181d",
+  barLine: "#33373e",
+  barMuted: "#b8bcc4",
 };
 
 
