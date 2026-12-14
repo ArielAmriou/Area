@@ -79,7 +79,6 @@ export default function Login() {
                   autoCorrect={false}
                   autoFocus
                   inputMode="url"
-                  onBlur={() => setEditingServer(false)}
                   onChangeText={onServerChange}
                   onSubmitEditing={() => setEditingServer(false)}
                   style={[styles.data, styles.serverInput, { color: colors.ink, borderColor: colors.border }]}
