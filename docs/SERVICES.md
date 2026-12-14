@@ -11,12 +11,14 @@
 | # | Service      | Auth               | Actions (events detected)                    | REActions (tasks performed) |
 | - | ------------ | ------------------ | -------------------------------------------- | --------------------------- |
 | 1 | Gmail        | OAuth2             | New email received (filter sender / subject) | Send email                  |
-| 2 | Google Drive | OAuth2             | New file in folder                           | Upload file                 |
+| 2 | GitHub       | OAuth2             | New pull request on a repository             | Create an issue             |
 | 3 | Discord      | OAuth2 + bot token | New message in channel                       | Post message                |
 | 4 | Telegram     | Bot token          | New message to bot                           | Send message                |
 | 5 | Timer        | none               | Every N minutes; every day / week / month at a time; once at a date; once in N minutes | — (no REAction) |
 
-**5 services, 10 Actions + 4 REActions = 14.** 3 of the 5 services use OAuth2 (Gmail, Google Drive, Discord).
+**5 services, 6 Actions + 4 REActions = 10.** 3 of the 5 services use OAuth2 (Gmail, GitHub, Discord).
+
+The Timer counts for 2 Actions (`timer.every`, `timer.once`), as in the server registry; their variants (minutes, day, week, month, at a date, in N minutes) are parameters, not extra Actions. The built-in condition `logic.if` is not counted.
 
 ---
 
@@ -28,8 +30,8 @@ Each Action declares the keys it publishes, so that later nodes can use them (e.
 | ------------ | -------- | ----------------------- | --------------------------------------------------- | ----------------------------------------------- |
 | Gmail        | Action   | `gmail.new_email`       | `from` (optional), `subject_contains` (optional)    | `from`, `subject`, `body`, `date`, `message_id` |
 | Gmail        | REAction | `gmail.send_email`      | `to`, `subject`, `body`                             | `message_id`                                    |
-| Google Drive | Action   | `drive.new_file`        | `folder_id`                                         | `file_id`, `name`, `mime_type`, `link`          |
-| Google Drive | REAction | `drive.upload_file`     | `folder_id`, `name`, `content`                      | `file_id`, `link`                               |
+| GitHub       | Action   | `github.new_pull_request` | `owner`, `repo`                                   | `number`, `title`, `author`, `url`, `created_at` |
+| GitHub       | REAction | `github.create_issue`   | `owner`, `repo`, `title`, `body` (optional)         | `number`, `url`                                 |
 | Discord      | Action   | `discord.new_message`   | `channel_id`                                        | `author`, `content`, `channel_id`, `message_id` |
 | Discord      | REAction | `discord.post_message`  | `content`, `embeds`, `components`, `poll`, `allowed_mentions` (see 2.1) | none (see 2.1)                |
 | Telegram     | Action   | `telegram.new_message`  | `chat_id` (optional)                                | `from`, `text`, `chat_id`, `message_id`         |
@@ -123,9 +125,9 @@ Sends a text message to a Telegram chat with the AREA bot, through the [Bot API 
 | Requirement (`M` = group members)              | Our value                    | Valid for |
 | ---------------------------------------------- | ---------------------------- | --------- |
 | `S ≥ 1 + M`, at least half using OAuth2        | S = 5, 3 using OAuth2        | `M ≤ 4`   |
-| `A + R ≥ 2 * M + 2`                            | A + R = 10 + 4 = 14          | `M ≤ 6`   |
+| `A + R ≥ 2 * M + 2`                            | A + R = 6 + 4 = 10           | `M ≤ 4`   |
 
-> If services or Actions / REActions are added later, update this table. Other candidates from the list (Google Calendar, GitHub, Spotify, …) can be added the same way.
+> With `M = 4`, `A + R` is exactly at the minimum (10): there is no margin yet. Every Action or REAction added later gives some, so update this table when one is added. Other candidates from the list (Google Drive, Google Calendar, Spotify, …) can be added the same way.
 
 ---
 
@@ -133,10 +135,12 @@ Sends a text message to a Telegram chat with the AREA bot, through the [Bot API 
 
 These show the concrete use behind each service (*quality over quantity*).
 
+> The placeholders follow the syntax of the subject (`{{ trigger.subject }}`, `{{ node_1.url }}`), that is a node may read any earlier node. The server today fills only `{{previous.name}}` and `{{previous_node}}`, the output of the node right before ([ADR-0011](adr/0011-link-the-output-of-a-node-to-the-input-of-the-next.md)): until the other key paths exist, an example that reads the trigger from a later node does not work as written.
+
 1. **Mail alert**: `gmail.new_email` (filtered sender) → `discord.post_message` + `telegram.send_message` with `{{ trigger.subject }}`.
-2. **Mail archive**: `gmail.new_email` → condition: `{{ trigger.subject }}` contains "invoice" → `drive.upload_file` with `{{ trigger.body }}`, then `telegram.send_message` with `{{ node_1.link }}`.
-3. **New file notice**: `drive.new_file` → `discord.post_message` with `{{ trigger.name }}` and `{{ trigger.link }}`.
-4. **Daily reminder**: `timer.every` (`day`, 08:00) → `discord.post_message` + `telegram.send_message` + `gmail.send_email` + `drive.upload_file` (daily log). *Four reaction nodes, as required for the final demo.*
+2. **Mail to issue**: `gmail.new_email` → condition: `{{ trigger.subject }}` contains "bug" → `github.create_issue` with `{{ trigger.subject }}` as title and `{{ trigger.body }}` as body, then `telegram.send_message` with `{{ node_1.url }}`.
+3. **New pull request notice**: `github.new_pull_request` → `discord.post_message` with `{{ trigger.title }}` and `{{ trigger.url }}`.
+4. **Daily reminder**: `timer.every` (`day`, 08:00) → `discord.post_message` + `telegram.send_message` + `gmail.send_email` + `github.create_issue` (daily checklist). *Four reaction nodes, as required for the final demo.*
 5. **Telegram to Discord bridge**: `telegram.new_message` → `discord.post_message` with `{{ trigger.text }}`.
 6. **One-off reminder**: `timer.once` (`in`, 10 minutes) → `discord.post_message`.
 
@@ -147,7 +151,7 @@ These show the concrete use behind each service (*quality over quantity*).
 | Service      | Detection                                              | Deduplication key        |
 | ------------ | ------------------------------------------------------ | ------------------------ |
 | Gmail        | Polling of the Gmail API (`history` / `messages.list`) | `message_id`             |
-| Google Drive | Polling of the Drive API (`changes.list`)              | `file_id`                |
+| GitHub       | Polling of the GitHub REST API (`GET /repos/{owner}/{repo}/pulls`) | PR `number` (highest one seen) |
 | Discord      | AREA bot (gateway events) or polling of the channel    | `message_id`             |
 | Telegram     | Bot `getUpdates` polling or webhook                    | `update_id`              |
 | Timer        | Internal scheduler                                     | workflow id + `fired_at` |
