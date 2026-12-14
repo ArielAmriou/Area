@@ -58,7 +58,6 @@ At least one of `content`, `embeds`, `components` and `poll` must be given. AREA
 | Published keys       | None. The call does not ask Discord for the created message (`wait`), so there is no `message_id`.  |
 | Failure              | The reaction raises `DiscordError` (Discord refused the request, or the network failed). Its message never contains the webhook URL. |
 | Timeout and retry    | None yet: the `httpx` default timeout (5 seconds) applies, and a failed call is not retried.                |
-| Test route           | `POST /discord/webhook` calls the reaction by hand (503 if no URL is set, 502 if the call fails). It has no authentication and is only for development. |
 
 > **Draft.** The webhook URL is meant to move to a per-user field in the user table, once login and the database are done. The Discord *Action* (`discord.new_message`) is a separate feature and needs a bot.
 
@@ -98,6 +97,24 @@ Example: `{"left": "{{previous.subject}}", "operator": "contains", "right": "inv
 - True: the node returns the previous output unchanged, so the next node can still use `{{previous.subject}}`.
 - `greater_than` / `less_than` with a side that is not a number, or `is_odd` / `is_even` with a `left` that is not a whole number, fail the run.
 - No "else": several conditions in a row mean "and".
+
+### 2.3 Telegram REAction: `telegram.send_message`
+
+Sends a text message to a Telegram chat with the AREA bot, through the [Bot API `sendMessage`](https://core.telegram.org/bots/api#sendmessage). Code: `backend/app/modules/connectors/telegram/` (`reactions.py` holds the call, `schemas.py` the parameters).
+
+| Parameter | Type                    | Required | Description                                                              |
+| --------- | ----------------------- | -------- | ------------------------------------------------------------------------ |
+| `chat_id` | text                    | yes      | The chat to write to: its number, or `@name` for a public channel.      |
+| `text`    | text (1 to 4096 chars)  | yes      | The message. It may contain placeholders such as `{{previous.title}}`.   |
+
+| Topic          | Current state                                                                                                  |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| Bot token      | One shared token, read from `TELEGRAM_BOT_TOKEN` (`.env`). Create it with `@BotFather`. It is a secret: never commit it, never log it. |
+| Published keys | `message_id`.                                                                                                  |
+| Failure        | The reaction raises `TelegramError` (Telegram refused the message, or the network failed). Its message never contains the token. |
+| Timeout, retry | None yet: the `httpx` default timeout (5 seconds) applies, and a failed call is not retried.                   |
+
+> **Draft.** The bot token is meant to move to a per-user field, like the Discord webhook. The bot can only write to chats where the user has started it (or added it to a group).
 
 ---
 
