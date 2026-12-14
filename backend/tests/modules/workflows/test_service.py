@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.models.node import Node
 from app.models.user import User
 from app.models.workflow import Workflow
+from app.modules.connectors import StopWorkflow
 from app.modules.workflows import run_workflow
 from app.modules.workflows import service as workflows_service
 
@@ -100,3 +101,20 @@ def test_turned_off_workflow_runs_nothing(
     run_workflow(workflow_id, {"n": 1}, factory)
 
     assert calls == []
+
+
+def test_false_condition_stops_the_chain(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workflow_id = add_workflow(db, "logic.if", "never.reached")
+    calls: list[str] = []
+
+    async def reaction(key: str, *args: Any) -> dict[str, Any]:
+        calls.append(key)
+        raise StopWorkflow
+
+    monkeypatch.setattr(workflows_service, "run_reaction", reaction)
+
+    run_workflow(workflow_id, {"n": 1}, factory)
+
+    assert calls == ["logic.if"]

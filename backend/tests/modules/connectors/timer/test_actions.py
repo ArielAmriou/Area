@@ -1,8 +1,10 @@
+import asyncio
 import datetime as dt
 
 import pytest
 
-from app.modules.connectors.registry import next_run_at
+from app.modules.connectors.registry import check_action, next_run_at
+from app.modules.connectors.timer import actions
 
 UTC = dt.UTC
 
@@ -197,3 +199,36 @@ def test_once_in_runs_once_after_the_creation() -> None:
 def test_once_in_needs_the_creation_date() -> None:
     with pytest.raises(ValueError):
         next_run_at("timer.once", {"type": "in", "minutes": 10}, utc(2026, 12, 9))
+
+
+class _FixedNow(dt.datetime):
+    """`now()` is always 2026-12-14 (a Monday) 23:37 UTC."""
+
+    @classmethod
+    def now(cls, tz: dt.tzinfo | None = None) -> _FixedNow:
+        return cls(2026, 12, 14, 23, 37, tzinfo=dt.UTC)
+
+
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        (
+            {"type": "minutes", "minutes": 5},
+            {"date": "2026-12-14", "hour": 23, "minute": 37, "weekday": "monday"},
+        ),
+        (
+            {"type": "day", "time": "08:00", "timezone": "Europe/Paris"},
+            {"date": "2026-12-15", "hour": 0, "minute": 37, "weekday": "tuesday"},
+        ),
+    ],
+)
+def test_timer_event_gives_the_time_in_the_action_timezone(
+    monkeypatch: pytest.MonkeyPatch,
+    params: dict[str, object],
+    expected: dict[str, object],
+) -> None:
+    monkeypatch.setattr(actions.dt, "datetime", _FixedNow)
+
+    events, _ = asyncio.run(check_action("timer.every", params, user_id=1, state={}))
+
+    assert events == [{"fired_at": "2026-12-14T23:37:00+00:00", **expected}]

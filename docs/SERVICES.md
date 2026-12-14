@@ -34,8 +34,9 @@ Each Action declares the keys it publishes, so that later nodes can use them (e.
 | Discord      | REAction | `discord.post_message`  | `content`, `embeds`, `components`, `poll`, `allowed_mentions` (see 2.1) | none (see 2.1)                |
 | Telegram     | Action   | `telegram.new_message`  | `chat_id` (optional)                                | `from`, `text`, `chat_id`, `message_id`         |
 | Telegram     | REAction | `telegram.send_message` | `chat_id`, `text`                                   | `message_id`                                    |
-| Timer        | Action   | `timer.every`           | `type` (`minutes`, `day`, `week`, `month`) + its fields (see 2.2) | `fired_at`, `date`              |
-| Timer        | Action   | `timer.once`            | `type` (`at`, `in`) + its fields (see 2.2)          | `fired_at`, `date`                              |
+| Timer        | Action   | `timer.every`           | `type` (`minutes`, `day`, `week`, `month`) + its fields (see 2.2) | `fired_at`, `date`, `hour`, `minute`, `weekday` |
+| Timer        | Action   | `timer.once`            | `type` (`at`, `in`) + its fields (see 2.2)          | `fired_at`, `date`, `hour`, `minute`, `weekday` |
+| Logic        | REAction | `logic.if`              | `left`, `operator`, `right` (see 2.3)               | the previous node's output, unchanged           |
 
 ### 2.1 Discord REAction: `discord.post_message`
 
@@ -80,6 +81,23 @@ Example: `{"type": "day", "time": "08:00", "timezone": "Europe/Paris"}`.
 
 - `timezone` is an IANA name, for example `Europe/Paris`. Clock changes are handled: a time that does not exist runs at the shifted time, a time that happens twice runs once.
 - `timer.once` is one-off: after their run there is no next run, so the hook must stop being scheduled.
+- Published keys: `fired_at` is the run time in UTC (ISO 8601). `date` (`2026-12-14`), `hour` (0-23), `minute` (0-59) and `weekday` (`monday`...) are in the action's `timezone` when it has one (`day`, `week`, `month`), otherwise in UTC.
+
+### 2.3 Condition: `logic.if`
+
+Runs the next steps only if the condition is true; otherwise the workflow stops there, which is not a failure. Not a third-party service: it is built in. Code: `backend/app/modules/connectors/logic/`, decision in [ADR-0014](adr/0014-stop-a-workflow-with-a-condition-node.md).
+
+| Parameter  | Type | Description                                                         |
+| ---------- | ---- | ------------------------------------------------------------------- |
+| `left`     | text | Usually a placeholder, such as `{{previous.subject}}`.              |
+| `operator` | text | `equals`, `not_equals`, `contains`, `not_contains` (texts, case-sensitive), `greater_than`, `less_than` (numbers), `is_odd`, `is_even` (whole numbers, test `left` only). |
+| `right`    | text | The value to compare with. Takes placeholders too. Optional: not used by `is_odd` and `is_even`. |
+
+Example: `{"left": "{{previous.subject}}", "operator": "contains", "right": "invoice"}`. Right after a timer, `{"left": "{{previous.minute}}", "operator": "is_odd"}` runs the workflow only on odd minutes.
+
+- True: the node returns the previous output unchanged, so the next node can still use `{{previous.subject}}`.
+- `greater_than` / `less_than` with a side that is not a number, or `is_odd` / `is_even` with a `left` that is not a whole number, fail the run.
+- No "else": several conditions in a row mean "and".
 
 ---
 
