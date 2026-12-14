@@ -1,8 +1,10 @@
+import { router } from "expo-router";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { API_URL } from "@/api";
+import { login } from "@/api/auth";
+import { getApiUrl, setApiUrl } from "@/api/client";
 import { Button } from "@/components/Button";
 import { TextField } from "@/components/TextField";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -10,14 +12,42 @@ import { radius, space, targetMin, useColors } from "@/theme";
 
 export default function Login() {
   const colors = useColors();
-  const [server, setServer] = useState(API_URL);
+  const [server, setServer] = useState(getApiUrl);
   const [editingServer, setEditingServer] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
-  // Not wired to the server yet: these will call the API in a later change.
+  const onServerChange = (value: string) => {
+    setServer(value);
+    setApiUrl(value);
+  };
+
+  // The server has no Google sign-in for mobile yet.
   const onGoogle = () => {};
-  const onSubmit = () => {};
+
+  const onSubmit = async () => {
+    if (pending) return;
+    if (email.trim() === "" || password === "") {
+      setError("Enter your email and password.");
+      return;
+    }
+    setError(null);
+    setPending(true);
+    try {
+      const status = await login(email.trim(), password);
+      if (status === 200) {
+        router.replace("/home");
+        return;
+      }
+      setError(status === 401 ? "Incorrect email or password." : "Something went wrong. Try again.");
+    } catch {
+      setError("Can't reach the server. Check its address and try again.");
+    } finally {
+      setPending(false);
+    }
+  };
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]}>
@@ -50,7 +80,7 @@ export default function Login() {
                   autoFocus
                   inputMode="url"
                   onBlur={() => setEditingServer(false)}
-                  onChangeText={setServer}
+                  onChangeText={onServerChange}
                   onSubmitEditing={() => setEditingServer(false)}
                   style={[styles.data, styles.serverInput, { color: colors.ink, borderColor: colors.border }]}
                   value={server}
@@ -87,6 +117,16 @@ export default function Login() {
             <View style={[styles.dividerLine, { backgroundColor: colors.line }]} />
           </View>
 
+          {error !== null && (
+            <View
+              accessibilityLiveRegion="polite"
+              accessibilityRole="alert"
+              style={[styles.alert, { borderColor: colors.danger, backgroundColor: colors.dangerSoft }]}
+            >
+              <Text style={[styles.strong, { color: colors.ink }]}>{error}</Text>
+            </View>
+          )}
+
           <TextField
             autoCapitalize="none"
             autoComplete="email"
@@ -113,7 +153,11 @@ export default function Login() {
         </ScrollView>
 
         <View style={[styles.footer, { borderColor: colors.line, backgroundColor: colors.bg }]}>
-          <Button label="Log in" onPress={onSubmit} />
+          <Button
+            icon={pending ? <ActivityIndicator color={colors.onAccent} /> : undefined}
+            label={pending ? "Logging in…" : "Log in"}
+            onPress={onSubmit}
+          />
           <Text style={[styles.small, styles.center, { color: colors.inkMuted }]}>
             No account?{" "}
             <Text accessibilityRole="link" onPress={() => {}} style={[styles.strong, styles.underline, { color: colors.primary }]}>
@@ -162,6 +206,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  alert: { borderWidth: 2, borderRadius: radius.md, padding: space[4] },
   divider: { flexDirection: "row", alignItems: "center", gap: space[3] },
   dividerLine: { flex: 1, height: 1 },
   footer: { padding: space[4], gap: space[3], borderTopWidth: 1 },
