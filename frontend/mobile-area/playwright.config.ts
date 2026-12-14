@@ -17,11 +17,11 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   projects: [{ name: "mobile-chromium", use: { ...devices["Pixel 7"] } }],
-  // Reuses the Expo server of `docker compose up` when it runs, starts one otherwise.
+  // Reuses the Expo server of `docker compose up` (also in CI) when it runs, starts one otherwise.
   webServer: {
     command: "bunx expo start --web --port 8081",
     url: APP_URL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: true,
     timeout: 180_000,
   },
 });

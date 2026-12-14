@@ -69,6 +69,8 @@ jobs:
           # Ports 80 and 443 are already taken on the GitHub runner
           echo "PROXY_HTTP_PORT=8080" >> .env
           echo "PROXY_HTTPS_PORT=4443" >> .env
+          # The mobile app (web build, E2E tests) calls the API on the runner itself
+          echo "REACT_NATIVE_PACKAGER_HOSTNAME=localhost" >> .env
       - name: Start the stack
         run: docker compose up -d
       - name: Check the database
@@ -85,6 +87,21 @@ jobs:
         run: timeout 180 sh -c 'until curl -fsSk https://localhost:8443/health; do sleep 3; done'
       - name: Check the mobile app (Metro)
         run: timeout 240 sh -c 'until curl -fsS localhost:8081/status; do sleep 3; done'
+      # Mobile E2E tests (Playwright) on the web build served by the Expo container.
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install the mobile dependencies
+        working-directory: frontend/mobile-area
+        run: bun install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        working-directory: frontend/mobile-area
+        run: bunx playwright install --with-deps chromium
+      # The first request bundles the web app: do it before the tests start their timers.
+      - name: Bundle the mobile web app
+        run: timeout 300 sh -c 'until curl -fsS -o /dev/null localhost:8081/login; do sleep 3; done'
+      - name: Mobile E2E tests
+        working-directory: frontend/mobile-area
+        run: bun run test:e2e
       - name: Show logs
         if: always()
         run: docker compose logs
