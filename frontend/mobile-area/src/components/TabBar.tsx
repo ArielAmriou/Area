@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { colors } from "@/theme";
 
 /**
- * Bottom tab bar of the design: surface background, 64px tabs, and a 3px blue bar on top of the
- * current tab. Labels only: the app has no icon set yet.
+ * Bottom tab bar of the design: surface background, 64px tabs with their icon, and a 3px blue bar
+ * on top of the current tab, which also shows its label.
  * Same press handling as the default tab bar of Expo Router.
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
@@ -15,6 +15,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
         const { options } = descriptors[route.key];
         const focused = state.index === index;
         const label = options.title ?? route.name;
+        const color = focused ? colors.primary : colors.inkMuted;
 
         const onPress = () => {
           const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
@@ -34,7 +35,9 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
             testID={options.tabBarButtonTestID}
           >
             {focused && <View style={styles.indicator} />}
-            <Text style={[styles.label, { color: focused ? colors.primary : colors.inkMuted }]}>{label}</Text>
+            {options.tabBarIcon?.({ focused, color, size: 24 })}
+            {/* As in the design: the label only shows under the current tab (aria-label names the others). */}
+            {focused && <Text style={[styles.label, { color }]}>{label}</Text>}
           </Pressable>
         );
       })}
@@ -49,7 +52,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.line,
   },
-  tab: { flex: 1, minHeight: 64, alignItems: "center", justifyContent: "center" },
+  tab: { flex: 1, minHeight: 64, alignItems: "center", justifyContent: "center", gap: 2 },
   indicator: { position: "absolute", top: 0, left: 0, right: 0, height: 3, backgroundColor: colors.primary },
   label: { fontSize: 14, lineHeight: 20, fontWeight: "600" },
 });
