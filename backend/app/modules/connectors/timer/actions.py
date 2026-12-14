@@ -93,9 +93,22 @@ def next_every_month_at(params: EveryMonthAt, after: dt.datetime) -> dt.datetime
 async def check_timer(
     params: EveryJson | OnceJson, user_id: int, state: dict[str, Any]
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Check of `timer.every` and `timer.once`: always one event, state unchanged."""
+    """Check of `timer.every` and `timer.once`: always one event, state unchanged.
+
+    `fired_at` is in UTC. `date`, `hour`, `minute` and `weekday` are in the
+    action's `timezone` when it has one (day, week, month), otherwise in UTC.
+    """
     now = dt.datetime.now(dt.UTC)
-    return [{"fired_at": now.isoformat(), "date": now.date().isoformat()}], state
+    timezone = getattr(params.root, "timezone", None)
+    local = now.astimezone(ZoneInfo(timezone)) if timezone else now
+    event = {
+        "fired_at": now.isoformat(),
+        "date": local.date().isoformat(),
+        "hour": local.hour,
+        "minute": local.minute,
+        "weekday": WEEKDAYS[local.weekday()],
+    }
+    return [event], state
 
 
 def next_every(
