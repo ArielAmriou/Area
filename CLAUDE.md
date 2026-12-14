@@ -32,7 +32,7 @@ AREA is an automation platform (like IFTTT / Zapier): users connect third-party 
 | Web | React 19, TypeScript 6, Vite 8, React Flow (`@xyflow/react`), React Router 7, TanStack Query, React Hook Form + Zod, Tailwind CSS 4 + Untitled UI, react-i18next | Bun |
 | Web tooling | Vitest + Testing Library, Playwright, ESLint + Prettier, axe-core | |
 | Mobile | React Native 0.88 + Expo SDK 58 (Expo Router), TypeScript 6, React Native Paper, TanStack Query, `expo-secure-store`, `expo-auth-session` | Bun |
-| Mobile tooling | Jest (`jest-expo`) + React Native Testing Library, `expo lint`, `tsc --noEmit` | |
+| Mobile tooling | Jest (`jest-expo`) + React Native Testing Library, Playwright (E2E on the web build), `expo lint`, `tsc --noEmit` | |
 | Shared by clients | openapi-typescript + openapi-fetch (types generated from the server OpenAPI file) | |
 | Platform | GitHub, GitHub Actions, GitHub Projects (Kanban), Dependabot, Docker Compose | |
 
@@ -51,7 +51,8 @@ Everything: `docker compose up -d` (web on https://localhost and API on https://
 | Lint | `uv run ruff check` | `bun run lint` | `bun run lint` |
 | Format | `uv run ruff format` | | |
 | Type check | `uv run mypy app` | `bun run build` (`tsc -b` + build) | `bunx tsc --noEmit` |
-| Tests | `uv run pytest` | | |
+| Tests | `uv run pytest` | `bun run test` | `bun run test` |
+| E2E tests (stack running) | | | `bun run test:e2e` |
 | Add a dependency (after approval) | `uv add <pkg>` / `uv add --dev <pkg>` | `bun add <pkg>` | `bunx expo install <pkg>` (never `bun add`) |
 
 - Use `uv` for Python and `bun` / `bunx` for JavaScript. Never use pip, npm, npx, yarn or pnpm.
