@@ -51,7 +51,7 @@ export default function Home() {
         ) : (
           <ActivityIndicator color={colors.ink} />
         )}
-        <Button label="Log out" onPress={onLogout} variant="secondary" />
+        <Button label="Log out" onPress={onLogout} testID="home-logout" variant="secondary" />
       </View>
     </SafeAreaView>
   );
