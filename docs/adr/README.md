@@ -15,6 +15,14 @@ The detailed evidence (POCs, scoring grids, logs) lives in the spikes under [`sp
 | [0004](0004-use-github-projects-and-kanban-for-organisation.md) | Use GitHub Projects and Kanban to organise the project | organisation | Accepted | 2026-11-30 |
 | [0005](0005-use-github-for-versioning.md) | Use GitHub, GitHub Flow and Conventional Commits for versioning | versioning | Accepted | 2026-12-01 |
 | [0006](0006-use-react-native-expo-mobile-client-stack.md) | Use React Native, Expo and TypeScript as the mobile client stack | frontend (mobile) | Accepted | 2026-12-01 |
+| [0007](0007-use-modular-monolith-with-workers-backend-architecture.md) | Use a modular monolith with workers as the back-end architecture | backend | Accepted | 2026-12-09 |
+| [0008](0008-keep-models-central-and-queries-in-their-module.md) | Keep the database models central and the queries in their module | backend, persistence | Accepted | 2026-12-09 |
+| [0009](0009-use-apscheduler-in-api-process-for-hooks.md) | Use APScheduler and worker threads inside the API process for hooks | backend | Proposed | 2026-12-12 |
+| [0010](0010-dispatch-reactions-through-an-explicit-registry.md) | Dispatch REActions through an explicit registry | backend | Proposed | 2026-12-11 |
+| [0011](0011-link-the-output-of-a-node-to-the-input-of-the-next.md) | Link the output of a node to the input of the next one with placeholders | backend | Proposed | 2026-12-12 |
+| [0012](0012-save-a-workflow-with-its-action-and-reactions.md) | Save a workflow, its action and its REActions, in one request | backend | Proposed | 2026-12-13 |
+| [0013](0013-use-caddy-reverse-proxy-for-https.md) | Use a Caddy reverse proxy container for HTTPS | infrastructure | Proposed | 2026-12-13 |
+| [0014](0014-stop-a-workflow-with-a-condition-node.md) | Stop a workflow with a condition node registered as a REAction | backend | Proposed | 2026-12-14 |
 
 ## Statuses
 

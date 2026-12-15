@@ -1,0 +1,110 @@
+name: build.yml
+
+on:
+  workflow_call:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: '3.14'
+      - name: Install dependencies
+        run: uv sync --locked
+      - name: Check the app loads
+        env:
+          POSTGRES_PASSWORD: ci-only
+          SECRET_KEY: ci-only-not-a-real-secret-key-0000000000000000000000
+        run: uv run python -c "from app.main import app"
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/web-area
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build
+        run: bun run build
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/mobile-area
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Type check
+        run: bunx tsc --noEmit
+      - name: Bundle Android app
+        run: bunx expo export --platform android --output-dir dist
+
+  docker-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Create .env
+        run: |
+          cp .env.example .env
+          # Keep Expo non-interactive in CI
+          echo "CI=1" >> .env
+          # Ports 80 and 443 are already taken on the GitHub runner
+          echo "PROXY_HTTP_PORT=8080" >> .env
+          echo "PROXY_HTTPS_PORT=4443" >> .env
+          # The mobile app (web build, E2E tests) calls the API on the runner itself
+          echo "REACT_NATIVE_PACKAGER_HOSTNAME=localhost" >> .env
+      - name: Start the stack
+        run: docker compose up -d
+      - name: Check the database
+        run: |
+          timeout 60 sh -c 'until docker compose exec -T db sh -c "pg_isready -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\""; do sleep 2; done'
+          docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1"'
+      - name: Check the backend
+        run: timeout 180 sh -c 'until curl -fsS localhost:8000/health; do sleep 3; done'
+      # The web app and the API are only served over HTTPS by the proxy (ADR-0013).
+      # -k: the certificate is signed by Caddy's local CA, which the runner doesn't trust.
+      - name: Check the web app (through the proxy)
+        run: timeout 180 sh -c 'until curl -fsSk -o /dev/null https://localhost:4443; do sleep 3; done'
+      - name: Check the API (through the proxy)
+        run: timeout 180 sh -c 'until curl -fsSk https://localhost:8443/health; do sleep 3; done'
+      - name: Check the mobile app (Metro)
+        run: timeout 240 sh -c 'until curl -fsS localhost:8081/status; do sleep 3; done'
+      # Mobile E2E tests (Playwright) on the web build served by the Expo container.
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install the mobile dependencies
+        working-directory: frontend/mobile-area
+        run: bun install --frozen-lockfile
+      - name: Install Chromium for Playwright
+        working-directory: frontend/mobile-area
+        run: bunx playwright install --with-deps chromium
+      # The first request bundles the web app: do it before the tests start their timers.
+      - name: Bundle the mobile web app
+        run: timeout 300 sh -c 'until curl -fsS -o /dev/null localhost:8081/login; do sleep 3; done'
+      - name: Mobile E2E tests
+        working-directory: frontend/mobile-area
+        run: bun run test:e2e
+      - name: Show logs
+        if: always()
+        run: docker compose logs
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v

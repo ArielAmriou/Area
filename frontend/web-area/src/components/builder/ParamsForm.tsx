@@ -1,0 +1,296 @@
+import { useState } from "react";
+import { Description, FieldError, Input, Label, ListBox, Select, TextArea, TextField } from "@heroui/react";
+
+type Params = Record<string, unknown>;
+
+/** The part of a JSON Schema the form reads. */
+type Schema = {
+  type?: string;
+  title?: string;
+  description?: string;
+  format?: string;
+  maxLength?: number;
+  minimum?: number;
+  maximum?: number;
+  const?: unknown;
+  enum?: unknown[];
+  anyOf?: Schema[];
+  oneOf?: Schema[];
+  $ref?: string;
+  $defs?: Record<string, Schema>;
+  discriminator?: { propertyName: string };
+  properties?: Record<string, Schema>;
+  required?: string[];
+};
+
+/** A `$ref` to the root's `$defs` is replaced by what it points to. */
+function resolve(schema: Schema, root: Schema): Schema {
+  const name = schema.$ref?.match(/^#\/\$defs\/(.+)$/)?.[1];
+  return name && root.$defs?.[name] ? root.$defs[name] : schema;
+}
+
+/** The schema of a property without its `null` choice: `str | None` reads as `str`. */
+function nonNull(schema: Schema): Schema {
+  const choices = schema.anyOf?.filter((choice) => choice.type !== "null");
+  return choices?.length === 1 ? { ...schema, ...choices[0] } : schema;
+}
+
+type Kind = "text" | "longText" | "number" | "time" | "dateTime" | "choice" | "json";
+
+/** Fields typed as text go in a text box; anything else (lists, objects, yes/no) is edited as JSON. */
+function kindOf(schema: Schema): Kind {
+  if (schema.enum) return "choice";
+  if (schema.type === "string") {
+    if (schema.format === "time") return "time";
+    if (schema.format === "date-time") return "dateTime";
+    return (schema.maxLength ?? 0) > 200 ? "longText" : "text";
+  }
+  if (schema.type === "integer" || schema.type === "number") return "number";
+  return "json";
+}
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Names of the timer's choices. Other choices show their key. */
+const variantNames: Record<string, string> = {
+  minutes: "Every few minutes",
+  day: "Every day",
+  week: "Every week",
+  month: "Every month",
+  at: "At a date and time",
+  in: "After a delay",
+};
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** An ISO date with its offset, as the "YYYY-MM-DDTHH:MM" of a local date box. */
+function toLocalInput(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+type FieldProps = {
+  name: string;
+  schema: Schema;
+  isRequired: boolean;
+  value: unknown;
+  /** undefined removes the parameter, so the server uses its default. */
+  onChange: (value: unknown) => void;
+};
+
+const labelClass = "text-sm font-semibold";
+const descriptionClass = "text-sm text-muted";
+
+function JsonField({ name, schema, isRequired, value, onChange }: FieldProps) {
+  const [text, setText] = useState(value === undefined ? "" : JSON.stringify(value, null, 2));
+  const [isInvalid, setInvalid] = useState(false);
+
+  return (
+    <TextField
+      fullWidth
+      className="gap-2"
+      isInvalid={isInvalid}
+      isRequired={isRequired}
+      name={name}
+      value={text}
+      onChange={(next) => {
+        setText(next);
+        if (next.trim() === "") {
+          setInvalid(false);
+          onChange(undefined);
+          return;
+        }
+        try {
+          onChange(JSON.parse(next));
+          setInvalid(false);
+        } catch {
+          setInvalid(true);
+        }
+      }}
+    >
+      <Label className={labelClass}>{schema.title ?? name}</Label>
+      <Description className={descriptionClass}>{schema.description ?? "Advanced: JSON value."}</Description>
+      <TextArea className="font-mono text-sm" rows={3} />
+      <FieldError className="text-sm font-semibold">This isn't valid JSON.</FieldError>
+    </TextField>
+  );
+}
+
+type ChoiceFieldProps = {
+  label: string;
+  description?: string;
+  options: { id: string; name: string }[];
+  value: string | undefined;
+  onChange: (id: string) => void;
+};
+
+function ChoiceField({ label, description, options, value, onChange }: ChoiceFieldProps) {
+  return (
+    <Select
+      fullWidth
+      className="gap-2"
+      placeholder="Choose…"
+      value={value ?? null}
+      onChange={(key) => {
+        if (key !== null) onChange(String(key));
+      }}
+    >
+      <Label className={labelClass}>{label}</Label>
+      {description && <Description className={descriptionClass}>{description}</Description>}
+      <Select.Trigger className="h-12">
+        <Select.Value />
+        <Select.Indicator />
+      </Select.Trigger>
+      <Select.Popover>
+        <ListBox>
+          {options.map((option) => (
+            <ListBox.Item key={option.id} id={option.id} textValue={option.name}>
+              {option.name}
+              <ListBox.ItemIndicator />
+            </ListBox.Item>
+          ))}
+        </ListBox>
+      </Select.Popover>
+    </Select>
+  );
+}
+
+function SchemaField(props: FieldProps) {
+  const { name, schema, isRequired, value, onChange } = props;
+  const kind = kindOf(schema);
+  const label = schema.title ?? name;
+  if (kind === "json") return <JsonField {...props} />;
+  if (kind === "choice") {
+    return (
+      <ChoiceField
+        description={schema.description}
+        label={label}
+        options={(schema.enum ?? []).map((option) => ({ id: String(option), name: capitalize(String(option)) }))}
+        value={value === undefined ? undefined : String(value)}
+        onChange={onChange}
+      />
+    );
+  }
+
+  let text = value === undefined || value === null ? "" : String(value);
+  // The server sends a time as "HH:MM:SS"; the time box shows "HH:MM".
+  if (kind === "time") text = text.slice(0, 5);
+  if (kind === "dateTime") text = text && toLocalInput(text);
+
+  const inputType = { number: "number", time: "time", dateTime: "datetime-local" }[kind as string] ?? "text";
+
+  return (
+    <TextField
+      fullWidth
+      className="gap-2"
+      isRequired={isRequired}
+      maxLength={schema.maxLength}
+      name={name}
+      type={inputType}
+      value={text}
+      onChange={(next) => {
+        if (next === "") onChange(undefined);
+        else if (kind === "number") onChange(Number(next));
+        // The date box gives a local time: the server needs it with its offset.
+        else if (kind === "dateTime") onChange(new Date(next).toISOString());
+        else onChange(next);
+      }}
+    >
+      <Label className={labelClass}>{label}</Label>
+      {schema.description && <Description className={descriptionClass}>{schema.description}</Description>}
+      {kind === "longText" ? (
+        <TextArea className="text-base" rows={4} />
+      ) : (
+        <Input className="h-12 text-base" max={schema.maximum} min={schema.minimum} />
+      )}
+      {schema.maxLength && kind === "longText" && (
+        <Description className={descriptionClass}>
+          {text.length} / {schema.maxLength}
+        </Description>
+      )}
+      <FieldError className="text-sm font-semibold" />
+    </TextField>
+  );
+}
+
+type FieldsProps = {
+  schema: Schema;
+  root: Schema;
+  params: Params;
+  /** A property not to show, such as the one that picks the variant. */
+  hidden?: string;
+  onChange: (params: Params) => void;
+};
+
+function Fields({ schema, root, params, hidden, onChange }: FieldsProps) {
+  const properties = Object.entries(schema.properties ?? {}).filter(([name]) => name !== hidden);
+  if (properties.length === 0) return <p className="text-sm text-muted">This step has no settings.</p>;
+
+  return properties.map(([name, property]) => (
+    <SchemaField
+      key={name}
+      isRequired={schema.required?.includes(name) ?? false}
+      name={name}
+      schema={nonNull(resolve(property, root))}
+      value={params[name]}
+      onChange={(value) => {
+        const next = { ...params };
+        if (value === undefined) delete next[name];
+        else next[name] = value;
+        onChange(next);
+      }}
+    />
+  ));
+}
+
+/**
+ * Parameters that come in several shapes, told apart by one property (`{"type": "day", …}`): a
+ * choice of the shape, then its own fields.
+ */
+function VariantFields({ schema, params, onChange }: { schema: Schema; params: Params; onChange: (p: Params) => void }) {
+  const key = schema.discriminator?.propertyName ?? "type";
+  const variants = (schema.oneOf ?? []).map((variant) => resolve(variant, schema));
+  const idOf = (variant: Schema) => String(variant.properties?.[key]?.const ?? "");
+  const current = variants.find((variant) => idOf(variant) === params[key]);
+
+  return (
+    <>
+      <ChoiceField
+        label="When"
+        options={variants.map((variant) => ({ id: idOf(variant), name: variantNames[idOf(variant)] ?? idOf(variant) }))}
+        value={current && idOf(current)}
+        onChange={(id) => {
+          const variant = variants.find((v) => idOf(v) === id);
+          const next: Params = { [key]: id };
+          // A time of day is read in a timezone: the browser's own is a good start.
+          if (variant?.properties?.timezone) next.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          onChange(next);
+        }}
+      />
+      {current && <Fields hidden={key} params={params} root={schema} schema={current} onChange={onChange} />}
+    </>
+  );
+}
+
+type ParamsFormProps = {
+  /** JSON Schema of the parameters, from the server's catalogue. */
+  schema: Schema;
+  params: Params;
+  onChange: (params: Params) => void;
+};
+
+/** The settings of a step, built from the JSON Schema of its parameters. */
+function ParamsForm({ schema, params, onChange }: ParamsFormProps) {
+  return (
+    <div className="flex flex-col gap-6">
+      {schema.oneOf ? (
+        <VariantFields params={params} schema={schema} onChange={onChange} />
+      ) : (
+        <Fields params={params} root={schema} schema={schema} onChange={onChange} />
+      )}
+    </div>
+  );
+}
+
+export default ParamsForm;
