@@ -3,7 +3,7 @@ import { render, screen, userEvent, within } from "@testing-library/react-native
 
 import { logout } from "@/api/auth";
 import { listWorkflows, setWorkflowOn, type Workflow } from "@/api/workflows";
-import Workflows from "@/app/workflows";
+import Workflows from "@/app/(tabs)/workflows";
 
 const mockReplace = jest.fn();
 

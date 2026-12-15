@@ -6,6 +6,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { logout } from "@/api/auth";
 import { listWorkflows, setWorkflowOn, type Workflow } from "@/api/workflows";
 import { Button } from "@/components/Button";
+import { ScreenTitle } from "@/components/ScreenTitle";
 import { Switch } from "@/components/Switch";
 import { colors, radius, space, targetMin } from "@/theme";
 import { timeAgo } from "@/utils/timeAgo";
@@ -91,15 +92,8 @@ export default function Workflows() {
   };
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]}>
-      <View style={styles.appbar}>
-        <View style={styles.titleWrap}>
-          <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
-            My automations
-          </Text>
-          <View style={[styles.titleBand, { backgroundColor: colors.accent }]} />
-        </View>
-      </View>
+    <SafeAreaView edges={["top", "left", "right"]} style={[styles.screen, { backgroundColor: colors.bg }]}>
+      <ScreenTitle>My automations</ScreenTitle>
 
       {workflows === null ? (
         <View style={styles.center}>
@@ -201,17 +195,6 @@ function NoticeBar({ notice }: { notice: Notice }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  appbar: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: space[3],
-    paddingHorizontal: space[4],
-    paddingVertical: space[2],
-  },
-  titleWrap: { flexShrink: 1 },
-  title: { fontSize: 32, lineHeight: 38, fontWeight: "700", letterSpacing: -1, zIndex: 1 },
-  titleBand: { position: "absolute", left: -4, right: -4, bottom: 4, height: 14, borderRadius: 2 },
   center: { flex: 1, justifyContent: "center", padding: space[4], gap: space[6] },
   list: { padding: space[4], gap: space[4], flexGrow: 1 },
   card: {
