@@ -31,6 +31,7 @@ from pydantic import BaseModel
 from .discord import DiscordJson, run_post_message
 from .link_previous_to_next import fill_params
 from .logic import IfJson, run_if
+from .telegram import TelegramJson, run_send_message
 from .timer import EveryJson, OnceJson, check_timer, next_every, next_once
 
 ActionCheck = Callable[
@@ -150,6 +151,13 @@ REACTIONS: dict[str, Reaction] = {
         description="Send a message to a Discord channel through a webhook.",
         model=DiscordJson,
         run=run_post_message,
+    ),
+    "telegram.send_message": Reaction(
+        service="telegram",
+        name="Send a message",
+        description="Send a text message to a Telegram chat with the AREA bot.",
+        model=TelegramJson,
+        run=run_send_message,
     ),
     "logic.if": Reaction(
         service="logic",

@@ -32,6 +32,7 @@ class Settings(BaseSettings):
     postgres_port: int = 5432
     postgres_db: str = "area"
     discord_webhook_url: str = ""
+    telegram_bot_token: str = ""
 
 
 settings = Settings()
