@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.edge import Edge
 from app.models.hook import Hook
 from app.models.node import Node
 from app.models.workflow import Workflow
@@ -28,11 +29,27 @@ def _discord(content: str) -> dict[str, Any]:
     return {"type": "discord.post_message", "params": {"content": content}}
 
 
-def _nodes(db: Session, workflow_id: int) -> list[tuple[int, str, dict[str, Any]]]:
+def _nodes(db: Session, workflow_id: int) -> list[tuple[str, str, dict[str, Any]]]:
     rows = db.scalars(
-        select(Node).where(Node.workflow_id == workflow_id).order_by(Node.position)
+        select(Node).where(Node.workflow_id == workflow_id).order_by(Node.id)
     ).all()
-    return [(n.position, n.type, n.params) for n in rows]
+    return [(n.ref, n.type, n.params) for n in rows]
+
+
+def _edges(db: Session, workflow_id: int) -> list[tuple[str | None, str, str]]:
+    """(source ref or None for the trigger, target ref, branch) of each edge."""
+    refs = {n.id: n.ref for n in db.scalars(select(Node)).all()}
+    rows = db.scalars(
+        select(Edge).where(Edge.workflow_id == workflow_id).order_by(Edge.id)
+    ).all()
+    return [
+        (
+            refs.get(e.source_node_id) if e.source_node_id else None,
+            refs[e.target_node_id],
+            e.branch,
+        )
+        for e in rows
+    ]
 
 
 def test_replaces_name_switch_and_reactions(client: TestClient, db: Session) -> None:
@@ -56,9 +73,10 @@ def test_replaces_name_switch_and_reactions(client: TestClient, db: Session) -> 
     assert body["enable"] is False
     assert body["reactions"] == [_discord("first"), _discord("second")]
     assert _nodes(db, workflow_id) == [
-        (0, "discord.post_message", {"content": "first"}),
-        (1, "discord.post_message", {"content": "second"}),
+        ("n0", "discord.post_message", {"content": "first"}),
+        ("n1", "discord.post_message", {"content": "second"}),
     ]
+    assert _edges(db, workflow_id) == [(None, "n0", "out"), ("n0", "n1", "out")]
 
 
 def test_a_second_update_replaces_the_previous_reactions(
@@ -74,7 +92,7 @@ def test_a_second_update_replaces_the_previous_reactions(
     )
 
     client.put(url, json={"name": "w", "reactions": [_discord("z")]}, headers=headers)
-    assert _nodes(db, workflow_id) == [(0, "discord.post_message", {"content": "z"})]
+    assert _nodes(db, workflow_id) == [("n0", "discord.post_message", {"content": "z"})]
 
     response = client.put(url, json={"name": "w", "reactions": []}, headers=headers)
     assert response.json()["reactions"] == []
@@ -169,7 +187,9 @@ def test_a_bad_reaction_is_refused_and_nothing_changes(
     assert detail[0]["msg"]
     db.expire_all()
     assert db.get(Workflow, workflow_id).name == "kept"  # type: ignore[union-attr]
-    assert _nodes(db, workflow_id) == [(0, "discord.post_message", {"content": "kept"})]
+    assert _nodes(db, workflow_id) == [
+        ("n0", "discord.post_message", {"content": "kept"})
+    ]
 
 
 def test_placeholders_are_accepted(client: TestClient, db: Session) -> None:
@@ -374,7 +394,9 @@ def test_a_bad_action_is_refused_and_nothing_changes(
     assert detail[0]["msg"]
     db.expire_all()
     assert db.get(Workflow, workflow_id).name == "kept"  # type: ignore[union-attr]
-    assert _nodes(db, workflow_id) == [(0, "discord.post_message", {"content": "kept"})]
+    assert _nodes(db, workflow_id) == [
+        ("n0", "discord.post_message", {"content": "kept"})
+    ]
     [hook] = _hooks(db, workflow_id)
     assert hook.params == EVERY_5_MIN["params"]
 
@@ -410,3 +432,24 @@ def test_the_action_of_someone_else_s_workflow_is_not_touched(
 
     assert response.status_code == 404
     assert len(_hooks(db, bobs)) == 1
+
+
+def test_a_condition_links_the_next_reaction_from_its_true_branch(
+    client: TestClient, db: Session
+) -> None:
+    user_id, headers = _user(client, "condition@example.com")
+    workflow_id = _workflow(db, user_id)
+    condition = {
+        "type": "logic.if",
+        "params": {"left": "a", "operator": "equals", "right": "a"},
+    }
+
+    response = client.put(
+        f"/workflows/{workflow_id}",
+        json={"name": "If", "reactions": [condition, _discord("then")]},
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["reactions"] == [condition, _discord("then")]
+    assert _edges(db, workflow_id) == [(None, "n0", "out"), ("n0", "n1", "true")]

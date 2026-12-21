@@ -7,17 +7,19 @@ history) belongs here, not in the hooks module.
 
 import asyncio
 import datetime as dt
+from collections.abc import Sequence
 from typing import Any
 
 from pydantic import ValidationError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.database import SessionLocal
+from app.models.edge import DEFAULT_BRANCH, Edge
 from app.models.node import Node
 from app.models.workflow import Workflow
 from app.modules.connectors import StopWorkflow, run_reaction, validate_reaction
 
-from .repository import get_workflow, get_workflow_nodes, replace_workflow_nodes
+from .repository import get_workflow, get_workflow_graph, replace_workflow_graph
 from .schemas import WorkflowUpdate
 
 
@@ -52,9 +54,52 @@ def update_workflow(
     if update.enable is not None:
         workflow.enable = update.enable
     workflow.updated_at = dt.datetime.now(dt.UTC)  # the nodes changed too
-    return replace_workflow_nodes(
-        db, workflow.id, [(r.type, r.params) for r in update.reactions]
-    )
+    nodes, edges = _list_to_chain([(r.type, r.params) for r in update.reactions])
+    new_nodes, _ = replace_workflow_graph(db, workflow.id, nodes, edges)
+    return new_nodes
+
+
+# Until the save format moves to nodes + edges (ADR-0015), the REActions arrive
+# as a list: it is stored as a chain trigger -> n0 -> n1 -> ..., and read back
+# by walking that chain.
+
+CONDITION = "logic.if"
+"""Its next node hangs from its `true` branch, so a false condition stops the chain."""
+
+
+def _list_to_chain(
+    reactions: list[tuple[str, dict[str, Any]]],
+) -> tuple[list[tuple[str, str, dict[str, Any]]], list[tuple[str | None, str, str]]]:
+    """The nodes (`n0`, `n1`...) and the edges of a chain, in list order."""
+    nodes = [(f"n{i}", type_, params) for i, (type_, params) in enumerate(reactions)]
+    edges: list[tuple[str | None, str, str]] = []
+    for i, (_, type_, _) in enumerate(nodes):
+        if i == 0:
+            edges.append((None, "n0", DEFAULT_BRANCH))
+            continue
+        before = nodes[i - 1][1]
+        branch = "true" if before == CONDITION else DEFAULT_BRANCH
+        edges.append((f"n{i - 1}", f"n{i}", branch))
+    return nodes, edges
+
+
+def _walk_chain(nodes: Sequence[Node], edges: Sequence[Edge]) -> list[Node]:
+    """The nodes from the trigger on, following the first edge out of each node."""
+    by_id = {node.id: node for node in nodes}
+    next_of: dict[int | None, int] = {}
+    for edge in edges:
+        next_of.setdefault(edge.source_node_id, edge.target_node_id)
+    chain: list[Node] = []
+    current = next_of.get(None)
+    while current is not None and current in by_id and len(chain) < len(nodes):
+        chain.append(by_id[current])
+        current = next_of.get(current)
+    return chain
+
+
+def get_workflow_nodes(db: Session, workflow_id: int) -> list[Node]:
+    """The REAction nodes of the workflow, in execution order."""
+    return _walk_chain(*get_workflow_graph(db, workflow_id))
 
 
 def run_workflow(

@@ -5,6 +5,7 @@ from typing import Any
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.models.edge import Edge
 from app.models.node import Node
 from app.models.user import User
 from app.models.workflow import Workflow
@@ -19,22 +20,27 @@ def factory(db: Session) -> sessionmaker[Session]:
 
 
 def add_workflow(db: Session, *keys: str, enable: bool = True) -> int:
-    """A workflow with nodes at positions 0, 1... in `keys` order, inserted in reverse."""
+    """A workflow whose nodes form a chain in `keys` order, inserted in reverse."""
     user = User(email="workflow@example.com", hashed_password="x")
     db.add(user)
     db.flush()
     workflow = Workflow(user_id=user.id, name="test", enable=enable)
     db.add(workflow)
     db.flush()
-    for position, key in reversed(list(enumerate(keys))):
-        db.add(
-            Node(
-                workflow_id=workflow.id,
-                position=position,
-                type=key,
-                params={"content": key},
-            )
+    nodes = [
+        Node(workflow_id=workflow.id, ref=f"n{i}", type=key, params={"content": key})
+        for i, key in enumerate(keys)
+    ]
+    db.add_all(reversed(nodes))
+    db.flush()
+    db.add_all(
+        Edge(
+            workflow_id=workflow.id,
+            source_node_id=nodes[i - 1].id if i else None,
+            target_node_id=node.id,
         )
+        for i, node in enumerate(nodes)
+    )
     db.commit()
     return workflow.id
 
