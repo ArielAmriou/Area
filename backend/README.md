@@ -85,7 +85,7 @@ Hooks are checked inside the API process, with no separate container. The FastAP
 | check failed (service down...) | old state, so no event is lost | next run |
 | invalid type or params (`ValueError`) | old state | NULL: the hook stops |
 
-The hooks module only detects events: it hands each one to `run_workflow(workflow_id, event)` from the workflows module (`app/modules/workflows/service.py`), which owns everything about a run (the nodes, their order, and later the execution history). `run_workflow()` runs the workflow's REAction nodes (`nodes` table) in `position` order. The first node gets the event as `previous_node`, and each next node gets the output of the one before (`run_reaction`, placeholders filled by `link_previous_to_next.py`). A failing node stops the rest of that event's chain; the other events still run. The workflows run before the new state is saved: if the API stops in between, the events come back at the next check (they may run twice, never zero times).
+The hooks module only detects events: it hands each one to `run_workflow(workflow_id, event)` from the workflows module (`app/modules/workflows/service.py`), which owns everything about a run (the nodes, their order, and later the execution history). `run_workflow()` runs the workflow's REAction nodes (`nodes` table), following their links (`edges` table) from the trigger. The first node gets the event as `previous_node`, and each next node gets the output of the one before (`run_reaction`, placeholders filled by `link_previous_to_next.py`). A failing node stops the rest of that event's chain; the other events still run. The workflows run before the new state is saved: if the API stops in between, the events come back at the next check (they may run twice, never zero times).
 
 The queue lives in memory: checks still waiting when the API stops are lost, but each hook comes back at its `next_run_at`. **Run a single API process**: with several Uvicorn workers or replicas, a due hook can be checked by each process.
 
@@ -271,6 +271,7 @@ An item of `/actions` and `/reactions`:
 | `service` | the service it belongs to (`timer`) |
 | `name`, `description` | what the user sees |
 | `params_schema` | JSON Schema of the parameters, to build the form and check the input |
+| `branches` | the outputs the next steps can hang from: `["out"]` for most, `["true", "false"]` for `logic.if`. Always `["out"]` for an action |
 
 `/about.json` groups the same items by service:
 
@@ -303,19 +304,21 @@ curl http://localhost:8000/actions -H "Authorization: Bearer $TOKEN"
 | Route | Login | Body | Returns |
 |---|---|---|---|
 | `GET /workflows/?skip=0&limit=100` | required | none | the workflows of the logged-in user, ordered by `id` (`limit` between 1 and 100) |
-| `GET /workflows/{id}` | required | none | one whole workflow of the logged-in user: `id`, `name`, `enable`, `created_at`, `updated_at`, `action` (`null` if none) and `reactions`, in order<br>`404` if it does not exist **or belongs to someone else** |
-| `DELETE /workflows/{id}` | required | none | `204` no content: the workflow, its action, its REActions and its history are deleted, and the action is not checked any more<br>`404` if it does not exist **or belongs to someone else** |
+| `GET /workflows/{id}` | required | none | one whole workflow of the logged-in user: `id`, `name`, `enable`, `created_at`, `updated_at`, `action` (`null` if none), `nodes` and `edges`<br>`404` if it does not exist **or belongs to someone else** |
+| `PATCH /workflows/{id}` | required | JSON: `{"name": "Evening"}`, `{"enable": false}` or both | the workflow, renamed or turned on/off; its action, nodes and edges are kept<br>`404` if it does not exist **or belongs to someone else**<br>`422` invalid name |
+| `DELETE /workflows/{id}` | required | none | `204` no content: the workflow, its action, its nodes, its edges and its history are deleted, and the action is not checked any more<br>`404` if it does not exist **or belongs to someone else** |
 | `POST /workflows/` | required | JSON: `{"name": "Morning"}` (1 to 50 characters, spaces around are removed) | `201` the created workflow<br>`422` invalid name |
 
 Each workflow has `id`, `name`, `enable`, `created_at` and `updated_at`. The user comes from the
 token (`Authorization: Bearer ...`): the client sends no email or id, so nobody can read the
-workflows of someone else, and the body of a `POST` cannot choose the owner. `GET /workflows/` lists the workflows without their content; `GET /workflows/{id}` returns one with its action and REActions, in the same shape as the answer of `PUT /workflows/{id}` (below), so a client can load a workflow, edit it and send it back. Without a valid
-token, the answer is `401`. A new workflow is empty: its action and its REActions are set when it is saved with `PUT` (below).
+workflows of someone else, and the body of a `POST` cannot choose the owner. `GET /workflows/` lists the workflows without their content; `GET /workflows/{id}` returns one with its action, nodes and edges, in the same shape as the answer of `PUT /workflows/{id}` (below), so a client can load a workflow, edit it and send it back. Without a valid
+token, the answer is `401`. A new workflow is empty: its action and its nodes are set when it is saved with `PUT` (below). To only rename it or turn it on/off, use `PATCH`.
 
 ### Update a workflow
 
 `PUT /workflows/{id}` saves the whole content of a workflow: its name, its action (the trigger)
-and its REActions. Login required.
+and its REActions as a tree of nodes linked by edges ([ADR-0015](../docs/adr/0015-store-a-workflow-as-a-tree-of-nodes-linked-by-edges.md)).
+Login required.
 
 #### Body
 
@@ -324,8 +327,15 @@ and its REActions. Login required.
   "name": "Morning",
   "enable": true,
   "action": {"type": "timer.every", "params": {"type": "day", "time": "08:00", "timezone": "Europe/Paris"}},
-  "reactions": [
-    {"type": "discord.post_message", "params": {"content": "Mail: {{previous.subject}}"}}
+  "nodes": [
+    {"id": "check", "type": "logic.if", "params": {"left": "{{previous.subject}}", "operator": "contains", "right": "invoice"}},
+    {"id": "yes", "type": "discord.post_message", "params": {"content": "Invoice: {{previous.subject}}"}},
+    {"id": "no", "type": "telegram.send_message", "params": {"chat_id": "123456789", "text": "Other mail"}}
+  ],
+  "edges": [
+    {"source": "trigger", "target": "check"},
+    {"source": "check", "target": "yes", "branch": "true"},
+    {"source": "check", "target": "no", "branch": "false"}
   ]
 }
 ```
@@ -335,28 +345,36 @@ and its REActions. Login required.
 | `name` | required, 1 to 50 characters, spaces around are removed |
 | `enable` | optional: left as it is when missing |
 | `action` | optional, the trigger of the workflow: **missing** keeps the current one, **`null`** removes it, an object `{"type", "params"}` replaces it. `type` is a key listed in `GET /actions`. The first run is scheduled when it is saved; saving the same action again changes nothing |
-| `reactions` | required, at most 50. They **replace all the previous ones**, in the order given (send the whole list, `[]` removes them all) |
-| `reactions[].type` | a REAction key listed in `GET /reactions` |
-| `reactions[].params` | the JSON of that REAction. `{{...}}` placeholders are accepted, they are filled when the workflow runs |
+| `nodes` | required, at most 50. With `edges`, they **replace all the previous ones** (send the whole graph, `[]` removes them all) |
+| `nodes[].id` | chosen by the client, unique in the workflow, kept across saves: 1 to 64 letters, digits, `_` or `-`. `trigger` is reserved |
+| `nodes[].type` | a REAction key listed in `GET /reactions` |
+| `nodes[].params` | the JSON of that REAction. `{{...}}` placeholders are accepted, they are filled when the workflow runs |
+| `edges` | required, at most 50: the links between the nodes |
+| `edges[].source` | the id of a node, or `"trigger"` for the action |
+| `edges[].target` | the id of a node |
+| `edges[].branch` | optional, `out` by default: the output of the source the edge leaves from, one of its `branches` in `GET /reactions` (`true` or `false` for `logic.if`) |
 
-Send the whole list of REActions every time, not only what changed. A workflow without an action
-is never triggered.
+The graph must be a **tree that starts at the trigger**: every node has exactly one parent (the
+trigger or another node), so no loop and no node left alone. Several nodes can hang from the
+same branch: they all run. Send the whole graph every time, not only what changed. A workflow
+without an action is never triggered.
 
 #### Answers
 
 | Answer | When |
 |---|---|
-| `200` | the saved workflow: `id`, `name`, `enable`, `created_at`, `updated_at`, `action` (`null` if none) and `reactions` |
+| `200` | the saved workflow: `id`, `name`, `enable`, `created_at`, `updated_at`, `action` (`null` if none), `nodes` and `edges` |
 | `404` | the workflow does not exist **or belongs to someone else** |
-| `422` | wrong shape, or an unknown / invalid action or REAction (see below). Nothing has changed |
+| `422` | wrong shape, an unknown / invalid action or REAction, or a graph that is not a tree (see below). Nothing has changed |
 | `401` | not logged in |
 
-For an unknown or invalid action or REAction, `detail[0].loc` tells which one and `detail[0].msg`
-why. If both are wrong, only the action is reported:
+For a wrong action, node or edge, `detail[0].loc` tells which one and `detail[0].msg` why. Only
+the first error is reported, the action first:
 
 ```json
 {"detail": [{"loc": ["body", "action"], "msg": "minutes.minutes: Input should be greater than or equal to 1"}]}
-{"detail": [{"loc": ["body", "reactions", 1], "msg": "unknown reaction: nope.x"}]}
+{"detail": [{"loc": ["body", "nodes", 1], "msg": "unknown reaction: nope.x"}]}
+{"detail": [{"loc": ["body", "edges", 2], "msg": "b already has a parent"}]}
 ```
 
 A `timer.once` whose date is already past is refused (`"this action would never run: its date is past"`).
@@ -382,9 +400,10 @@ Everything is saved in one transaction: either the whole update is applied, or n
      -H 'Content-Type: application/json' -d '{
        "name": "Morning",
        "action": {"type": "timer.every", "params": {"type": "minutes", "minutes": 5}},
-       "reactions": [
-         {"type": "discord.post_message", "params": {"content": "Hello {{previous_node}}"}}
-       ]
+       "nodes": [
+         {"id": "n1", "type": "discord.post_message", "params": {"content": "Hello {{previous_node}}"}}
+       ],
+       "edges": [{"source": "trigger", "target": "n1"}]
      }'
    ```
 
@@ -392,7 +411,8 @@ Everything is saved in one transaction: either the whole update is applied, or n
 
    | You want | Send |
    |---|---|
-   | change only the name or the REActions, keep the trigger | no `action` field |
+   | change only the nodes, keep the trigger | no `action` field |
+| change only the name or the switch | `PATCH` instead of `PUT` |
    | change the trigger | `"action": {"type": "timer.once", "params": {"type": "in", "minutes": 10}}` |
    | remove the trigger (the workflow stops running) | `"action": null` |
 

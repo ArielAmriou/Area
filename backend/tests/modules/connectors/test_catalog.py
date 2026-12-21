@@ -21,6 +21,7 @@ def test_actions_lists_every_action_of_the_registry(client: TestClient) -> None:
     assert timer["name"] == "Every"
     assert timer["description"]
     assert isinstance(timer["params_schema"], dict)
+    assert timer["branches"] == ["out"]
 
 
 def test_reactions_lists_every_reaction_of_the_registry(client: TestClient) -> None:
@@ -32,6 +33,9 @@ def test_reactions_lists_every_reaction_of_the_registry(client: TestClient) -> N
     discord = next(item for item in items if item["key"] == "discord.post_message")
     assert discord["service"] == "discord"
     assert "content" in discord["params_schema"]["properties"]
+    assert discord["branches"] == ["out"]
+    condition = next(item for item in items if item["key"] == "logic.if")
+    assert condition["branches"] == ["true", "false"]
 
 
 def test_catalogue_needs_a_login(client: TestClient) -> None:

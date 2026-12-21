@@ -19,6 +19,9 @@ An action has two functions:
 Every REAction function has the same shape:
 
     async def run_x(params: XModel, user_id: int, previous_node: dict | None) -> dict
+
+A REAction also declares its `branches`: the outputs the next nodes can hang
+from (ADR-0015). Most have one, `out`; `logic.if` has `true` and `false`.
 """
 
 import datetime as dt
@@ -27,6 +30,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel
+
+from app.models.edge import DEFAULT_BRANCH
 
 from .discord import DiscordJson, run_post_message
 from .link_previous_to_next import fill_params
@@ -142,6 +147,8 @@ class Reaction:
     description: str
     model: type[BaseModel]
     run: ReactionFunction
+    branches: tuple[str, ...] = (DEFAULT_BRANCH,)
+    """The outputs the next nodes can hang from."""
 
 
 REACTIONS: dict[str, Reaction] = {
@@ -167,6 +174,7 @@ REACTIONS: dict[str, Reaction] = {
         ),
         model=IfJson,
         run=run_if,
+        branches=("true", "false"),
     ),
 }
 
@@ -183,6 +191,13 @@ def validate_reaction(key: str, params: dict[str, Any]) -> None:
     if key not in REACTIONS:
         raise ValueError(f"unknown reaction: {key}")
     REACTIONS[key].model.model_validate(params)
+
+
+def reaction_branches(key: str) -> tuple[str, ...]:
+    """The branches of the REAction `key`. Raises `ValueError` if it is unknown."""
+    if key not in REACTIONS:
+        raise ValueError(f"unknown reaction: {key}")
+    return REACTIONS[key].branches
 
 
 async def run_reaction(

@@ -14,6 +14,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from app.dependencies import CurrentUser
+from app.models.edge import DEFAULT_BRANCH
 
 from .registry import ACTIONS, REACTIONS
 
@@ -26,6 +27,9 @@ class CatalogItem(BaseModel):
     name: str
     description: str
     params_schema: dict[str, Any]
+    branches: list[str]
+    """The outputs the next steps can hang from (ADR-0015): `["out"]` for most,
+    `["true", "false"]` for a condition. A trigger always has `["out"]`."""
 
 
 def _catalog(entries: dict[str, Any]) -> list[CatalogItem]:
@@ -37,6 +41,7 @@ def _catalog(entries: dict[str, Any]) -> list[CatalogItem]:
             name=entry.name,
             description=entry.description,
             params_schema=entry.model.model_json_schema(),
+            branches=list(getattr(entry, "branches", (DEFAULT_BRANCH,))),
         )
         for key, entry in sorted(entries.items())
     ]

@@ -1,13 +1,14 @@
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from app.dependencies import CurrentUser, DbSession
 from app.models.workflow import Workflow
 
-from .repository import create_workflow, get_user_workflows
-from .schemas import WorkflowCreate, WorkflowRead
+from .repository import create_workflow, get_user_workflow, get_user_workflows
+from .schemas import WorkflowCreate, WorkflowPatch, WorkflowRead
+from .service import patch_workflow
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
 
@@ -38,6 +39,24 @@ def create_my_workflow(
     in the `workflow_editor` module).
     """
     workflow = create_workflow(db, current_user.id, body.name)
+    db.commit()
+    db.refresh(workflow)
+    return workflow
+
+
+@router.patch("/{workflow_id}", response_model=WorkflowRead)
+def patch_my_workflow(
+    workflow_id: int, body: WorkflowPatch, current_user: CurrentUser, db: DbSession
+) -> Workflow:
+    """Rename a workflow of the logged-in user or turn it on or off.
+
+    Only the fields sent change: the action, the nodes and the edges are kept.
+    A workflow of someone else is answered like one that does not exist (`404`).
+    """
+    workflow = get_user_workflow(db, current_user.id, workflow_id)
+    if workflow is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workflow not found")
+    patch_workflow(workflow, body)
     db.commit()
     db.refresh(workflow)
     return workflow

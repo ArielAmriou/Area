@@ -10,81 +10,83 @@ import datetime as dt
 from collections.abc import Sequence
 from typing import Any
 
-from pydantic import ValidationError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.database import SessionLocal
-from app.models.edge import DEFAULT_BRANCH, Edge
+from app.models.edge import Edge
 from app.models.node import Node
 from app.models.workflow import Workflow
-from app.modules.connectors import StopWorkflow, run_reaction, validate_reaction
+from app.modules.connectors import (
+    StopWorkflow,
+    reaction_branches,
+    run_reaction,
+    validate_reaction,
+)
 
+from .graph import check_graph
 from .repository import get_workflow, get_workflow_graph, replace_workflow_graph
-from .schemas import WorkflowUpdate
-
-
-class InvalidReactionError(ValueError):
-    """A REAction of an update is unknown or has invalid parameters."""
-
-    def __init__(self, index: int, message: str) -> None:
-        super().__init__(message)
-        self.index = index
-        self.message = message
+from .schemas import TRIGGER, GraphEdge, GraphNode, WorkflowPatch, WorkflowUpdate
 
 
 def update_workflow(
     db: Session, workflow: Workflow, update: WorkflowUpdate
-) -> list[Node]:
-    """Apply an update: name, switch, and the REActions, which replace the old ones.
+) -> tuple[list[Node], list[Edge]]:
+    """Apply an update: name, switch, and the nodes and edges, which replace the old ones.
 
-    Every REAction is checked first: if one is invalid, `InvalidReactionError`
-    is raised and nothing has changed. The caller commits.
+    The whole graph is checked first (see `graph.py`): if a node or an edge is
+    wrong, `InvalidGraphError` is raised and nothing has changed. The caller
+    commits.
     """
-    for index, reaction in enumerate(update.reactions):
-        try:
-            validate_reaction(reaction.type, reaction.params)
-        except ValidationError as error:
-            first = error.errors()[0]
-            where = ".".join(str(part) for part in first["loc"])
-            raise InvalidReactionError(index, f"{where}: {first['msg']}") from None
-        except ValueError as error:
-            raise InvalidReactionError(index, str(error)) from None
+    check_graph(update.nodes, update.edges, validate_reaction, reaction_branches)
 
     workflow.name = update.name
     if update.enable is not None:
         workflow.enable = update.enable
     workflow.updated_at = dt.datetime.now(dt.UTC)  # the nodes changed too
-    nodes, edges = _list_to_chain([(r.type, r.params) for r in update.reactions])
-    new_nodes, _ = replace_workflow_graph(db, workflow.id, nodes, edges)
-    return new_nodes
+    return replace_workflow_graph(
+        db,
+        workflow.id,
+        [(node.id, node.type, node.params) for node in update.nodes],
+        [
+            (None if edge.source == TRIGGER else edge.source, edge.target, edge.branch)
+            for edge in update.edges
+        ],
+    )
 
 
-# Until the save format moves to nodes + edges (ADR-0015), the REActions arrive
-# as a list: it is stored as a chain trigger -> n0 -> n1 -> ..., and read back
-# by walking that chain.
+def patch_workflow(workflow: Workflow, patch: WorkflowPatch) -> None:
+    """Change only the fields given: the name, the switch, or both. The caller commits."""
+    if patch.name is not None:
+        workflow.name = patch.name
+    if patch.enable is not None:
+        workflow.enable = patch.enable
 
-CONDITION = "logic.if"
-"""Its next node hangs from its `true` branch, so a false condition stops the chain."""
 
-
-def _list_to_chain(
-    reactions: list[tuple[str, dict[str, Any]]],
-) -> tuple[list[tuple[str, str, dict[str, Any]]], list[tuple[str | None, str, str]]]:
-    """The nodes (`n0`, `n1`...) and the edges of a chain, in list order."""
-    nodes = [(f"n{i}", type_, params) for i, (type_, params) in enumerate(reactions)]
-    edges: list[tuple[str | None, str, str]] = []
-    for i, (_, type_, _) in enumerate(nodes):
-        if i == 0:
-            edges.append((None, "n0", DEFAULT_BRANCH))
-            continue
-        before = nodes[i - 1][1]
-        branch = "true" if before == CONDITION else DEFAULT_BRANCH
-        edges.append((f"n{i - 1}", f"n{i}", branch))
-    return nodes, edges
+def graph_to_schema(
+    nodes: Sequence[Node], edges: Sequence[Edge]
+) -> tuple[list[GraphNode], list[GraphEdge]]:
+    """The saved nodes and edges as the API shows them, with refs instead of ids."""
+    refs = {node.id: node.ref for node in nodes}
+    return (
+        [GraphNode(id=node.ref, type=node.type, params=node.params) for node in nodes],
+        [
+            GraphEdge(
+                source=TRIGGER
+                if edge.source_node_id is None
+                else refs[edge.source_node_id],
+                target=refs[edge.target_node_id],
+                branch=edge.branch,
+            )
+            for edge in edges
+        ],
+    )
 
 
 def _walk_chain(nodes: Sequence[Node], edges: Sequence[Edge]) -> list[Node]:
-    """The nodes from the trigger on, following the first edge out of each node."""
+    """The nodes from the trigger on, following the first edge out of each node.
+
+    Temporary: the runner follows a single path until it walks the whole tree.
+    """
     by_id = {node.id: node for node in nodes}
     next_of: dict[int | None, int] = {}
     for edge in edges:
@@ -97,17 +99,12 @@ def _walk_chain(nodes: Sequence[Node], edges: Sequence[Edge]) -> list[Node]:
     return chain
 
 
-def get_workflow_nodes(db: Session, workflow_id: int) -> list[Node]:
-    """The REAction nodes of the workflow, in execution order."""
-    return _walk_chain(*get_workflow_graph(db, workflow_id))
-
-
 def run_workflow(
     workflow_id: int,
     event: dict[str, Any],
     session_factory: sessionmaker[Session] = SessionLocal,
 ) -> None:
-    """Run the workflow's REAction nodes once for `event`, in position order.
+    """Run the workflow's REAction nodes once for `event`, from the trigger on.
 
     The nodes are loaded first, and the REActions run with no database
     connection open, since they call external services. Does nothing if the
@@ -120,7 +117,7 @@ def run_workflow(
         user_id = workflow.user_id
         nodes = [
             (node.type, dict(node.params))
-            for node in get_workflow_nodes(db, workflow_id)
+            for node in _walk_chain(*get_workflow_graph(db, workflow_id))
         ]
     if nodes:
         asyncio.run(_run_nodes(nodes, user_id, event))

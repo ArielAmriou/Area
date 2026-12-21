@@ -10,7 +10,7 @@ from app.models.hook import Hook
 from app.models.node import Node
 from app.models.workflow import Workflow
 
-from ...helpers import auth_header, login, register
+from ...helpers import auth_header, chain, graph, login, register
 
 
 def _user(client: TestClient, email: str) -> tuple[int, dict[str, str]]:
@@ -52,7 +52,7 @@ def _edges(db: Session, workflow_id: int) -> list[tuple[str | None, str, str]]:
     ]
 
 
-def test_replaces_name_switch_and_reactions(client: TestClient, db: Session) -> None:
+def test_replaces_name_switch_nodes_and_edges(client: TestClient, db: Session) -> None:
     user_id, headers = _user(client, "alice@example.com")
     workflow_id = _workflow(db, user_id)
 
@@ -61,7 +61,7 @@ def test_replaces_name_switch_and_reactions(client: TestClient, db: Session) -> 
         json={
             "name": "  Morning ",
             "enable": False,
-            "reactions": [_discord("first"), _discord("second")],
+            **chain(_discord("first"), _discord("second")),
         },
         headers=headers,
     )
@@ -71,7 +71,7 @@ def test_replaces_name_switch_and_reactions(client: TestClient, db: Session) -> 
     assert body["id"] == workflow_id
     assert body["name"] == "Morning"
     assert body["enable"] is False
-    assert body["reactions"] == [_discord("first"), _discord("second")]
+    assert graph(body) == chain(_discord("first"), _discord("second"))
     assert _nodes(db, workflow_id) == [
         ("n0", "discord.post_message", {"content": "first"}),
         ("n1", "discord.post_message", {"content": "second"}),
@@ -79,7 +79,7 @@ def test_replaces_name_switch_and_reactions(client: TestClient, db: Session) -> 
     assert _edges(db, workflow_id) == [(None, "n0", "out"), ("n0", "n1", "out")]
 
 
-def test_a_second_update_replaces_the_previous_reactions(
+def test_a_second_update_replaces_the_previous_graph(
     client: TestClient, db: Session
 ) -> None:
     user_id, headers = _user(client, "alice@example.com")
@@ -87,15 +87,15 @@ def test_a_second_update_replaces_the_previous_reactions(
     url = f"/workflows/{workflow_id}"
     client.put(
         url,
-        json={"name": "w", "reactions": [_discord("a"), _discord("b"), _discord("c")]},
+        json={"name": "w", **chain(_discord("a"), _discord("b"), _discord("c"))},
         headers=headers,
     )
 
-    client.put(url, json={"name": "w", "reactions": [_discord("z")]}, headers=headers)
+    client.put(url, json={"name": "w", **chain(_discord("z"))}, headers=headers)
     assert _nodes(db, workflow_id) == [("n0", "discord.post_message", {"content": "z"})]
 
-    response = client.put(url, json={"name": "w", "reactions": []}, headers=headers)
-    assert response.json()["reactions"] == []
+    response = client.put(url, json={"name": "w", **chain()}, headers=headers)
+    assert graph(response.json()) == chain()
     assert _nodes(db, workflow_id) == []
 
 
@@ -103,16 +103,14 @@ def test_enable_is_kept_when_not_sent(client: TestClient, db: Session) -> None:
     user_id, headers = _user(client, "alice@example.com")
     workflow_id = _workflow(db, user_id)
     url = f"/workflows/{workflow_id}"
-    client.put(
-        url, json={"name": "w", "enable": False, "reactions": []}, headers=headers
-    )
+    client.put(url, json={"name": "w", "enable": False, **chain()}, headers=headers)
 
-    response = client.put(url, json={"name": "w", "reactions": []}, headers=headers)
+    response = client.put(url, json={"name": "w", **chain()}, headers=headers)
 
     assert response.json()["enable"] is False
 
 
-def test_updating_only_the_reactions_changes_updated_at(
+def test_updating_only_the_nodes_changes_updated_at(
     client: TestClient, db: Session
 ) -> None:
     user_id, headers = _user(client, "alice@example.com")
@@ -121,7 +119,7 @@ def test_updating_only_the_reactions_changes_updated_at(
 
     response = client.put(
         f"/workflows/{workflow_id}",
-        json={"name": "same", "reactions": [_discord("x")]},
+        json={"name": "same", **chain(_discord("x"))},
         headers=headers,
     )
 
@@ -137,7 +135,7 @@ def test_a_workflow_of_someone_else_is_not_found(
 
     response = client.put(
         f"/workflows/{bobs}",
-        json={"name": "stolen", "reactions": [_discord("x")]},
+        json={"name": "stolen", **chain(_discord("x"))},
         headers=alice,
     )
 
@@ -150,7 +148,7 @@ def test_an_unknown_workflow_is_not_found(client: TestClient) -> None:
     _, headers = _user(client, "alice@example.com")
 
     response = client.put(
-        "/workflows/999", json={"name": "w", "reactions": []}, headers=headers
+        "/workflows/999", json={"name": "w", **chain()}, headers=headers
     )
 
     assert response.status_code == 404
@@ -164,7 +162,7 @@ def test_an_unknown_workflow_is_not_found(client: TestClient) -> None:
         ([{"type": "discord.post_message", "params": {"content": 5}}], 0),
     ],
 )
-def test_a_bad_reaction_is_refused_and_nothing_changes(
+def test_a_bad_node_is_refused_and_nothing_changes(
     client: TestClient,
     db: Session,
     reactions: list[dict[str, Any]],
@@ -173,17 +171,15 @@ def test_a_bad_reaction_is_refused_and_nothing_changes(
     user_id, headers = _user(client, "alice@example.com")
     workflow_id = _workflow(db, user_id)
     url = f"/workflows/{workflow_id}"
-    client.put(
-        url, json={"name": "kept", "reactions": [_discord("kept")]}, headers=headers
-    )
+    client.put(url, json={"name": "kept", **chain(_discord("kept"))}, headers=headers)
 
     response = client.put(
-        url, json={"name": "changed", "reactions": reactions}, headers=headers
+        url, json={"name": "changed", **chain(*reactions)}, headers=headers
     )
 
     assert response.status_code == 422
     detail = response.json()["detail"]
-    assert detail[0]["loc"] == ["body", "reactions", bad_index]
+    assert detail[0]["loc"] == ["body", "nodes", bad_index]
     assert detail[0]["msg"]
     db.expire_all()
     assert db.get(Workflow, workflow_id).name == "kept"  # type: ignore[union-attr]
@@ -198,7 +194,7 @@ def test_placeholders_are_accepted(client: TestClient, db: Session) -> None:
 
     response = client.put(
         f"/workflows/{workflow_id}",
-        json={"name": "w", "reactions": [_discord("Mail: {{previous.subject}}")]},
+        json={"name": "w", **chain(_discord("Mail: {{previous.subject}}"))},
         headers=headers,
     )
 
@@ -208,12 +204,12 @@ def test_placeholders_are_accepted(client: TestClient, db: Session) -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        {"reactions": []},
+        {**chain()},
         {"name": "w"},
-        {"name": "", "reactions": []},
-        {"name": "x" * 51, "reactions": []},
-        {"name": "w", "reactions": [_discord("x")] * 51},
-        {"name": "w", "reactions": [{"type": "discord.post_message"}]},
+        {"name": "", **chain()},
+        {"name": "x" * 51, **chain()},
+        {"name": "w", **chain(*[_discord("x")] * 51)},
+        {"name": "w", **chain({"type": "discord.post_message"})},
     ],
 )
 def test_a_badly_shaped_body_is_refused(
@@ -228,7 +224,7 @@ def test_a_badly_shaped_body_is_refused(
 
 
 def test_needs_a_login(client: TestClient) -> None:
-    response = client.put("/workflows/1", json={"name": "w", "reactions": []})
+    response = client.put("/workflows/1", json={"name": "w", **chain()})
 
     assert response.status_code == 401
 
@@ -250,7 +246,8 @@ def _hooks(db: Session, workflow_id: int) -> list[Hook]:
 def _save(
     client: TestClient, headers: dict[str, str], workflow_id: int, **fields: Any
 ) -> Any:
-    body = {"name": "w", "reactions": []} | fields
+    reactions = fields.pop("reactions", [])
+    body = {"name": "w"} | chain(*reactions) | fields
     return client.put(f"/workflows/{workflow_id}", json=body, headers=headers)
 
 
@@ -401,9 +398,7 @@ def test_a_bad_action_is_refused_and_nothing_changes(
     assert hook.params == EVERY_5_MIN["params"]
 
 
-def test_a_bad_reaction_cancels_the_new_action_too(
-    client: TestClient, db: Session
-) -> None:
+def test_a_bad_node_cancels_the_new_action_too(client: TestClient, db: Session) -> None:
     user_id, headers = _user(client, "alice@example.com")
     workflow_id = _workflow(db, user_id)
 
@@ -416,7 +411,7 @@ def test_a_bad_reaction_cancels_the_new_action_too(
     )
 
     assert response.status_code == 422
-    assert response.json()["detail"][0]["loc"] == ["body", "reactions", 0]
+    assert response.json()["detail"][0]["loc"] == ["body", "nodes", 0]
     assert _hooks(db, workflow_id) == []
 
 
@@ -432,24 +427,3 @@ def test_the_action_of_someone_else_s_workflow_is_not_touched(
 
     assert response.status_code == 404
     assert len(_hooks(db, bobs)) == 1
-
-
-def test_a_condition_links_the_next_reaction_from_its_true_branch(
-    client: TestClient, db: Session
-) -> None:
-    user_id, headers = _user(client, "condition@example.com")
-    workflow_id = _workflow(db, user_id)
-    condition = {
-        "type": "logic.if",
-        "params": {"left": "a", "operator": "equals", "right": "a"},
-    }
-
-    response = client.put(
-        f"/workflows/{workflow_id}",
-        json={"name": "If", "reactions": [condition, _discord("then")]},
-        headers=headers,
-    )
-
-    assert response.status_code == 200
-    assert response.json()["reactions"] == [condition, _discord("then")]
-    assert _edges(db, workflow_id) == [(None, "n0", "out"), ("n0", "n1", "true")]
