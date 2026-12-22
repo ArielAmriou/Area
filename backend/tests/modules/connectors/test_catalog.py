@@ -35,7 +35,7 @@ def test_reactions_lists_every_reaction_of_the_registry(client: TestClient) -> N
     assert "content" in discord["params_schema"]["properties"]
     assert discord["branches"] == ["out"]
     condition = next(item for item in items if item["key"] == "logic.if")
-    assert condition["branches"] == ["true", "false"]
+    assert condition["branches"] == ["true"]
 
 
 def test_catalogue_needs_a_login(client: TestClient) -> None:

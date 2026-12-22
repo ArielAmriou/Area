@@ -29,7 +29,7 @@ class CatalogItem(BaseModel):
     params_schema: dict[str, Any]
     branches: list[str]
     """The outputs the next steps can hang from (ADR-0015): `["out"]` for most,
-    `["true", "false"]` for a condition. A trigger always has `["out"]`."""
+    `["true"]` for a condition. A trigger always has `["out"]`."""
 
 
 def _catalog(entries: dict[str, Any]) -> list[CatalogItem]:

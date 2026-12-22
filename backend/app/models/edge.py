@@ -12,7 +12,7 @@ class Edge(Base):
 
     `source_node_id` is NULL for an edge that starts at the trigger, which lives
     in `hooks`. `branch` is the output of the source node the edge leaves from
-    (`out`, or `true` / `false` for `logic.if`). `target_node_id` is unique: a
+    (`out`, or `true` for `logic.if`). `target_node_id` is unique: a
     node has at most one parent, so the nodes of a workflow form a tree.
     """
 

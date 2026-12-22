@@ -85,7 +85,7 @@ Hooks are checked inside the API process, with no separate container. The FastAP
 | check failed (service down...) | old state, so no event is lost | next run |
 | invalid type or params (`ValueError`) | old state | NULL: the hook stops |
 
-The hooks module only detects events: it hands each one to `run_workflow(workflow_id, event)` from the workflows module (`app/modules/workflows/service.py`), which owns everything about a run (the nodes, their order, and later the execution history). `run_workflow()` runs the workflow's REAction nodes (`nodes` table), following their links (`edges` table) from the trigger. The first node gets the event as `previous_node`, and each next node gets the output of the one before (`run_reaction`, placeholders filled by `link_previous_to_next.py`). A failing node stops the rest of that event's chain; the other events still run. The workflows run before the new state is saved: if the API stops in between, the events come back at the next check (they may run twice, never zero times).
+The hooks module only detects events: it hands each one to `run_workflow(workflow_id, event)` from the workflows module (`app/modules/workflows/service.py`), which owns everything about a run (the nodes, their order, and later the execution history). `run_workflow()` runs the workflow's REAction nodes (`nodes` table), following their links (`edges` table) from the trigger. The nodes hanging from the trigger get the event as `previous_node`, and each next node gets the output of its parent (`run_reaction`, placeholders filled by `link_previous_to_next.py`). After a node, only the nodes on the branch it took run; a false `logic.if` ends that path. Sibling nodes run in parallel. A failing node stops its own subtree only; the other branches and the other events still run. The workflows run before the new state is saved: if the API stops in between, the events come back at the next check (they may run twice, never zero times).
 
 The queue lives in memory: checks still waiting when the API stops are lost, but each hook comes back at its `next_run_at`. **Run a single API process**: with several Uvicorn workers or replicas, a due hook can be checked by each process.
 
@@ -271,7 +271,7 @@ An item of `/actions` and `/reactions`:
 | `service` | the service it belongs to (`timer`) |
 | `name`, `description` | what the user sees |
 | `params_schema` | JSON Schema of the parameters, to build the form and check the input |
-| `branches` | the outputs the next steps can hang from: `["out"]` for most, `["true", "false"]` for `logic.if`. Always `["out"]` for an action |
+| `branches` | the outputs the next steps can hang from: `["out"]` for most, `["true"]` for `logic.if`. Always `["out"]` for an action |
 
 `/about.json` groups the same items by service:
 
@@ -329,13 +329,13 @@ Login required.
   "action": {"type": "timer.every", "params": {"type": "day", "time": "08:00", "timezone": "Europe/Paris"}},
   "nodes": [
     {"id": "check", "type": "logic.if", "params": {"left": "{{previous.subject}}", "operator": "contains", "right": "invoice"}},
-    {"id": "yes", "type": "discord.post_message", "params": {"content": "Invoice: {{previous.subject}}"}},
-    {"id": "no", "type": "telegram.send_message", "params": {"chat_id": "123456789", "text": "Other mail"}}
+    {"id": "discord", "type": "discord.post_message", "params": {"content": "Invoice: {{previous.subject}}"}},
+    {"id": "telegram", "type": "telegram.send_message", "params": {"chat_id": "123456789", "text": "Invoice received"}}
   ],
   "edges": [
     {"source": "trigger", "target": "check"},
-    {"source": "check", "target": "yes", "branch": "true"},
-    {"source": "check", "target": "no", "branch": "false"}
+    {"source": "check", "target": "discord", "branch": "true"},
+    {"source": "check", "target": "telegram", "branch": "true"}
   ]
 }
 ```
@@ -352,7 +352,7 @@ Login required.
 | `edges` | required, at most 50: the links between the nodes |
 | `edges[].source` | the id of a node, or `"trigger"` for the action |
 | `edges[].target` | the id of a node |
-| `edges[].branch` | optional, `out` by default: the output of the source the edge leaves from, one of its `branches` in `GET /reactions` (`true` or `false` for `logic.if`) |
+| `edges[].branch` | optional, `out` by default: the output of the source the edge leaves from, one of its `branches` in `GET /reactions` (`true` for `logic.if`) |
 
 The graph must be a **tree that starts at the trigger**: every node has exactly one parent (the
 trigger or another node), so no loop and no node left alone. Several nodes can hang from the

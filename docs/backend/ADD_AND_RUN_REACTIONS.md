@@ -31,7 +31,11 @@ async def run_send_alert(
 
 - Keep this signature, even if you do not use `user_id` or `previous_node`.
 - `previous_node` can be `None`: read it with `(previous_node or {}).get("key")`.
-- Return what the next node can use, or `{}`.
+- Return what the next node can use, or `{}`. The registry puts it on the `out` branch.
+- A REAction that chooses where the workflow goes (like `logic.if`) declares its outputs with
+  `branches=(...)` in its `Reaction(...)` entry and returns `NodeResult(output, branch)` to say
+  which one it took. Only the next nodes on that branch run. `NodeResult(output, None)` ends the
+  path (a false `logic.if`).
 - Use `httpx.AsyncClient` for outbound calls, never a blocking library.
 - Raise your own error (such as `DiscordError`) when the service fails. Use `from None` if
   the original error contains a secret, and never log secrets or personal data.
@@ -72,12 +76,14 @@ The form is built from the JSON Schema of `model`: nothing else to list by hand.
 ## Run a REAction (worker)
 
 ```python
-output = asyncio.run(
+result = asyncio.run(
     run_reaction("discord.post_message", {"content": "Hello"}, user_id=1)
 )
+result.output  # what the next nodes get as `previous_node`
+result.branch  # the branch they hang from: "out", "true" for logic.if, None to stop there
 ```
 
-`previous_node` is optional: pass the output of the previous REAction to chain them.
+`previous_node` is optional: pass the output of the parent node to link them.
 
 ### Placeholders in `params`
 
@@ -104,7 +110,7 @@ text. Placeholders are filled in dicts and lists too (such as `embeds`).
 
 | Error | Cause |
 |---|---|
-| `ValueError` | unknown key or invalid parameters, nothing ran |
+| `ValueError` | unknown key or invalid parameters, nothing ran; or the REAction took a branch it does not declare |
 | `DiscordError` | the call to Discord failed |
 
 Also catch any other `Exception`: a failing REAction must not stop the worker thread.

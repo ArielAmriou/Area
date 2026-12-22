@@ -49,7 +49,7 @@ We choose **option 3**, because the database keeps the graph consistent and the 
 - `nodes` gets a `ref` column: a stable id chosen by the client (`"n1"`, a UUID), unique per workflow. `position` and its unique constraint are dropped.
 - A new `edges` table: `workflow_id`, `source_node_id`, `target_node_id`, `branch`.
   - `source_node_id` is `NULL` for an edge that starts at the trigger (the trigger lives in `hooks`, not in `nodes`).
-  - `branch` is the output of the source node the edge leaves from: `out` for most nodes, `true` / `false` for `logic.if`.
+  - `branch` is the output of the source node the edge leaves from: `out` for most nodes, `true` for `logic.if`.
   - Both node ids are foreign keys with `ON DELETE CASCADE`.
   - `UNIQUE(target_node_id)`: a node has at most one parent, so the graph is a tree.
 - The migration turns every existing list into a chain: trigger → position 0 → position 1 → …
@@ -57,8 +57,8 @@ We choose **option 3**, because the database keeps the graph consistent and the 
 
 ### Outputs
 
-- Every REAction declares its **branches** in the registry ([ADR-0010](0010-dispatch-reactions-through-an-explicit-registry.md)), sent to the clients by `GET /reactions`. Default: `("out",)`. `logic.if`: `("true", "false")`.
-- A REAction picks the branch it leaves from on each run. Only the children on that branch run.
+- Every REAction declares its **branches** in the registry ([ADR-0010](0010-dispatch-reactions-through-an-explicit-registry.md)), sent to the clients by `GET /reactions`. Default: `("out",)`. `logic.if`: `("true",)`.
+- A REAction picks the branch it leaves from on each run, or none to end the path. Only the children on that branch run.
 - Any number of edges can leave the same branch: all their targets run.
 
 ### Save
@@ -71,7 +71,7 @@ We choose **option 3**, because the database keeps the graph consistent and the 
 
 - The runner starts from the children of the trigger and walks the tree. Each node gets the output of its parent as `previous_node`.
 - Sibling branches run in parallel. A failing node stops its own subtree only.
-- `logic.if` no longer raises `StopWorkflow`: it leaves from `true` or `false`. A branch with no edge simply ends that path, so "continue only if" works as before.
+- `logic.if` no longer raises `StopWorkflow`: it leaves from `true`, or ends the path when false, so "continue only if" works as before. An "else" (`false` branch) is left for later: it only needs the branch declared on `logic.if`, with no change to the data model or the runner.
 
 ### Data between nodes
 

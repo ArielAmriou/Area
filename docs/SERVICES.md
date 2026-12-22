@@ -86,7 +86,7 @@ Example: `{"type": "day", "time": "08:00", "timezone": "Europe/Paris"}`.
 
 ### 2.3 Condition: `logic.if`
 
-Runs the next steps only if the condition is true; otherwise the workflow stops there, which is not a failure. Not a third-party service: it is built in. Code: `backend/app/modules/connectors/logic/`, decision in [ADR-0014](adr/0014-stop-a-workflow-with-a-condition-node.md).
+Runs the steps hanging from its `true` branch only if the condition is true; otherwise that path ends there, which is not a failure. There is no "else" (`false` branch) yet. Not a third-party service: it is built in. Code: `backend/app/modules/connectors/logic/`, decision in [ADR-0015](adr/0015-store-a-workflow-as-a-tree-of-nodes-linked-by-edges.md) (first in [ADR-0014](adr/0014-stop-a-workflow-with-a-condition-node.md)).
 
 | Parameter  | Type | Description                                                         |
 | ---------- | ---- | ------------------------------------------------------------------- |
@@ -96,7 +96,7 @@ Runs the next steps only if the condition is true; otherwise the workflow stops 
 
 Example: `{"left": "{{previous.subject}}", "operator": "contains", "right": "invoice"}`. Right after a timer, `{"left": "{{previous.minute}}", "operator": "is_odd"}` runs the workflow only on odd minutes.
 
-- True: the node returns the previous output unchanged, so the next node can still use `{{previous.subject}}`.
+- True: the node passes the previous output on unchanged, so the next node can still use `{{previous.subject}}`.
 - `greater_than` / `less_than` with a side that is not a number, or `is_odd` / `is_even` with a `left` that is not a whole number, fail the run.
 - No "else": several conditions in a row mean "and".
 

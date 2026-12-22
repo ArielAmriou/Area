@@ -47,7 +47,7 @@ class GraphEdge(BaseModel):
     """A link from a node, or from the trigger (`"trigger"`), to the next node.
 
     `branch` is the output of the source the edge leaves from: `out` for most
-    nodes, `true` or `false` for `logic.if` (see `branches` in `GET /reactions`).
+    nodes, `true` for `logic.if` (see `branches` in `GET /reactions`).
     """
 
     source: Ref

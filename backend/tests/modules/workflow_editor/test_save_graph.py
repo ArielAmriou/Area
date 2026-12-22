@@ -52,18 +52,20 @@ def _saved_edges(db: Session) -> list[tuple[str | None, str, str]]:
     ]
 
 
-def test_saves_and_returns_an_if_else_tree(client: TestClient, db: Session) -> None:
+def test_saves_and_returns_a_tree_with_a_condition(
+    client: TestClient, db: Session
+) -> None:
     url, headers = _setup(client, db)
     body = {
         "nodes": [
             _node("check", CONDITION),
             _node("yes", _discord("yes")),
-            _node("no", _discord("no")),
+            _node("also", _discord("also")),
         ],
         "edges": [
             _edge("trigger", "check"),
             _edge("check", "yes", "true"),
-            _edge("check", "no", "false"),
+            _edge("check", "also", "true"),
         ],
     }
 
@@ -75,7 +77,7 @@ def test_saves_and_returns_an_if_else_tree(client: TestClient, db: Session) -> N
     assert _saved_edges(db) == [
         (None, "check", "out"),
         ("check", "yes", "true"),
-        ("check", "no", "false"),
+        ("check", "also", "true"),
     ]
 
 
@@ -146,6 +148,12 @@ IF = _node("if", CONDITION)
         (
             [IF, A],
             [_edge("trigger", "if"), _edge("if", "a")],
+            ["edges", 1],
+            "unknown branch",
+        ),
+        (
+            [IF, A],
+            [_edge("trigger", "if"), _edge("if", "a", "false")],
             ["edges", 1],
             "unknown branch",
         ),

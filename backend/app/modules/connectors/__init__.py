@@ -1,6 +1,5 @@
 """Connectors module: one folder per third-party service, listed in registry.py."""
 
-from .logic import StopWorkflow
 from .registry import (
     check_action,
     next_run_at,
@@ -8,10 +7,11 @@ from .registry import (
     run_reaction,
     validate_reaction,
 )
+from .result import NodeResult
 from .router import router
 
 __all__ = [
-    "StopWorkflow",
+    "NodeResult",
     "check_action",
     "next_run_at",
     "reaction_branches",
