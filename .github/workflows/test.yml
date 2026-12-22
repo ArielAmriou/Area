@@ -55,6 +55,7 @@ jobs:
             echo
             uv run coverage report --format=markdown
           } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Backend coverage::$(uv run coverage report --format=total)% lines and branches"
 
   migrations:
     needs: changes
@@ -120,7 +121,7 @@ jobs:
         run: bun run test --coverage
       - name: Coverage report
         if: ${{ !cancelled() && hashFiles('frontend/web-area/coverage/coverage-summary.json') != '' }}
-        run: bun ../../.github/scripts/coverage-summary.mjs Web coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
+        run: bun ../../.github/scripts/coverage-summary.mjs Web coverage/coverage-summary.json
 
   mobile:
     needs: changes
@@ -140,4 +141,4 @@ jobs:
         run: bun run test --ci --coverage --coverageReporters=text --coverageReporters=json-summary
       - name: Coverage report
         if: ${{ !cancelled() && hashFiles('frontend/mobile-area/coverage/coverage-summary.json') != '' }}
-        run: bun ../../.github/scripts/coverage-summary.mjs Mobile coverage/coverage-summary.json >> "$GITHUB_STEP_SUMMARY"
+        run: bun ../../.github/scripts/coverage-summary.mjs Mobile coverage/coverage-summary.json

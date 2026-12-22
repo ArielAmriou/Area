@@ -1,6 +1,7 @@
 // Turns an Istanbul json-summary file (Vitest, Jest) into a Markdown table
-// for the GitHub job summary. Usage: node coverage-summary.mjs <title> <file>
-import { readFileSync } from 'node:fs'
+// in the GitHub job summary, and prints the total as a notice annotation.
+// Usage: bun coverage-summary.mjs <title> <file>
+import { appendFileSync, readFileSync } from 'node:fs'
 
 const [title, file] = process.argv.slice(2)
 const summary = JSON.parse(readFileSync(file, 'utf8'))
@@ -17,7 +18,8 @@ const files = Object.entries(summary)
   .sort(([, a], [, b]) => a.lines.pct - b.lines.pct)
   .map(([name, m]) => row(name.replace(cwd, ''), m))
 
-console.log(
+appendFileSync(
+  process.env.GITHUB_STEP_SUMMARY,
   [
     `### ${title} coverage`,
     '',
@@ -30,5 +32,11 @@ console.log(
     ...files,
     '',
     '</details>',
-  ].join('\n'),
+  ].join('\n') + '\n',
+)
+
+const t = summary.total
+console.log(
+  `::notice title=${title} coverage::${icon(t.lines.pct)} ${t.lines.pct}% lines · ` +
+    `${t.branches.pct}% branches · ${t.functions.pct}% functions`,
 )
