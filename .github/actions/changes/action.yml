@@ -1,0 +1,72 @@
+name: Detect changed parts
+description: >-
+  Tells which parts of the repository changed in this push or pull request,
+  so each workflow only runs the jobs it needs. Needs a checkout with
+  fetch-depth 0. When the base commit is unknown (new branch, force-push)
+  or a CI file changed, every part is reported as changed.
+
+outputs:
+  backend:
+    description: "'true' if backend/ changed"
+    value: ${{ steps.diff.outputs.backend }}
+  web:
+    description: "'true' if frontend/web-area/ changed"
+    value: ${{ steps.diff.outputs.web }}
+  mobile:
+    description: "'true' if frontend/mobile-area/ changed"
+    value: ${{ steps.diff.outputs.mobile }}
+  compose:
+    description: "'true' if anything run by docker compose changed"
+    value: ${{ steps.diff.outputs.compose }}
+
+runs:
+  using: composite
+  steps:
+    - id: diff
+      shell: bash
+      env:
+        EVENT: ${{ github.event_name }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PUSH_BEFORE: ${{ github.event.before }}
+      run: |
+        if [ "$EVENT" = pull_request ]; then base="$PR_BASE"; else base="$PUSH_BEFORE"; fi
+
+        all=false
+        if [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ] \
+          || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+          echo "Base commit unknown: running everything."
+          all=true
+          files=""
+        else
+          files=$(git diff --name-only "$base" HEAD)
+        fi
+
+        changed() { [ "$all" = true ] || grep -qE "$1" <<< "$files"; }
+        # A change to the CI itself runs everything.
+        changed '^\.github/' && all=true
+
+        out() { if changed "$2"; then echo "$1=true"; else echo "$1=false"; fi; }
+        {
+          out backend '^backend/'
+          out web '^frontend/web-area/'
+          out mobile '^frontend/mobile-area/'
+          out compose '^(backend/|frontend/|proxy/|docker-compose\.yml$|\.env\.example$)'
+        } | tee -a "$GITHUB_OUTPUT" changes.txt
+
+        {
+          echo "### Changed parts"
+          echo
+          echo "| Part | Changed |"
+          echo "| ---- | ------- |"
+          sed -E 's/^(.*)=true$/| \1 | ✅ |/; s/^(.*)=false$/| \1 | — (skipped) |/' changes.txt
+          if [ -n "$files" ]; then
+            echo
+            echo "<details><summary>$(wc -l <<< "$files") changed file(s)</summary>"
+            echo
+            echo '```'
+            echo "$files"
+            echo '```'
+            echo "</details>"
+          fi
+        } >> "$GITHUB_STEP_SUMMARY"
+        rm changes.txt
