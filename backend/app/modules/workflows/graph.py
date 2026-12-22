@@ -2,7 +2,8 @@
 
 A workflow is a tree that starts at the trigger: every node has exactly one
 parent (the trigger or another node), and every node can be reached from the
-trigger. An edge leaves from one of the branches its source declares.
+trigger. An edge leaves from one of the branches its source declares. A
+`{{nodes.<ref>.name}}` placeholder names a node above it in the tree.
 """
 
 from collections.abc import Callable, Sequence
@@ -35,12 +36,14 @@ def check_graph(
     edges: Sequence[GraphEdge],
     validate: Callable[[str, dict], None],
     branches_of: Callable[[str], tuple[str, ...]],
+    references: Callable[[dict], set[str]],
 ) -> None:
     """Raise `InvalidGraphError` on the first wrong node or edge.
 
     - `validate(type, params)` checks a node against the registry and raises
       `ValueError` if it is unknown or its params are invalid.
     - `branches_of(type)` gives the branches of a node type.
+    - `references(params)` gives the refs named by `{{nodes.<ref>.name}}`.
     """
     types: dict[str, str] = {}
     for index, node in enumerate(nodes):
@@ -52,7 +55,7 @@ def check_graph(
         types[node.id] = node.type
 
     children: dict[str, list[str]] = {}
-    has_parent: set[str] = set()
+    parent_of: dict[str, str] = {}
     for index, edge in enumerate(edges):
         if edge.source != TRIGGER and edge.source not in types:
             raise InvalidGraphError("edges", index, f"unknown source: {edge.source}")
@@ -71,15 +74,15 @@ def check_graph(
                 index,
                 f"unknown branch `{edge.branch}`: {edge.source} has {', '.join(branches)}",
             )
-        if edge.target in has_parent:
+        if edge.target in parent_of:
             raise InvalidGraphError(
                 "edges", index, f"{edge.target} already has a parent"
             )
-        has_parent.add(edge.target)
+        parent_of[edge.target] = edge.source
         children.setdefault(edge.source, []).append(edge.target)
 
     for index, node in enumerate(nodes):
-        if node.id not in has_parent:
+        if node.id not in parent_of:
             raise InvalidGraphError(
                 "nodes", index, "not linked: link it to the trigger or to another node"
             )
@@ -90,6 +93,16 @@ def check_graph(
             raise InvalidGraphError(
                 "nodes", index, "in a loop: it cannot be reached from the trigger"
             )
+
+    for index, node in enumerate(nodes):
+        above = _ancestors(node.id, parent_of)
+        for ref in sorted(references(node.params)):
+            if ref not in above:
+                raise InvalidGraphError(
+                    "nodes",
+                    index,
+                    f"{{{{nodes.{ref}...}}}}: {ref} is not a step before this one",
+                )
 
 
 def _validate_node(
@@ -103,6 +116,19 @@ def _validate_node(
         raise InvalidGraphError("nodes", index, f"{where}: {first['msg']}") from None
     except ValueError as error:
         raise InvalidGraphError("nodes", index, str(error)) from None
+
+
+def _ancestors(ref: str, parent_of: dict[str, str]) -> set[str]:
+    """The refs of the nodes above `ref`, up to the trigger (excluded).
+
+    Only called once the graph is known to be a tree, so the walk ends.
+    """
+    above: set[str] = set()
+    parent = parent_of[ref]
+    while parent != TRIGGER:
+        above.add(parent)
+        parent = parent_of[parent]
+    return above
 
 
 def _reachable(children: dict[str, list[str]]) -> set[str]:

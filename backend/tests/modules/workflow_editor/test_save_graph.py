@@ -212,3 +212,57 @@ def test_a_badly_shaped_ref_is_refused(
     )
 
     assert response.status_code == 422
+
+
+def test_a_placeholder_can_name_a_node_above(client: TestClient, db: Session) -> None:
+    url, headers = _setup(client, db)
+    body = {
+        "nodes": [
+            _node("first", _discord("x")),
+            _node("check", CONDITION),
+            _node("last", _discord("{{nodes.first.id}} at {{trigger.minute}}")),
+        ],
+        "edges": [
+            _edge("trigger", "first"),
+            _edge("first", "check"),
+            _edge("check", "last", "true"),
+        ],
+    }
+
+    response = client.put(url, json={"name": "w", **body}, headers=headers)
+
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize(
+    ("content", "why"),
+    [
+        ("{{nodes.sibling.x}}", "a sibling"),
+        ("{{nodes.below.x}}", "a node below"),
+        ("{{nodes.self.x}}", "itself"),
+        ("{{nodes.ghost.x}}", "an unknown node"),
+    ],
+)
+def test_a_placeholder_naming_a_node_not_above_is_refused(
+    client: TestClient, db: Session, content: str, why: str
+) -> None:
+    url, headers = _setup(client, db)
+    body = {
+        "nodes": [
+            _node("sibling", _discord("x")),
+            _node("self", _discord(content)),
+            _node("below", _discord("y")),
+        ],
+        "edges": [
+            _edge("trigger", "sibling"),
+            _edge("trigger", "self"),
+            _edge("self", "below"),
+        ],
+    }
+
+    response = client.put(url, json={"name": "w", **body}, headers=headers)
+
+    assert response.status_code == 422, why
+    [detail] = response.json()["detail"]
+    assert detail["loc"] == ["body", "nodes", 1]
+    assert "is not a step before this one" in detail["msg"]

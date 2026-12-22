@@ -74,7 +74,7 @@ def record(
     calls: Calls = []
 
     async def reaction(
-        key: str, params: dict[str, Any], user_id: int, previous: Any
+        key: str, params: dict[str, Any], user_id: int, previous: Any, **_: Any
     ) -> NodeResult:
         calls.append((key, previous))
         if key in failing:
@@ -156,7 +156,7 @@ def test_no_branch_ends_the_path(
     calls: Calls = []
 
     async def reaction(
-        key: str, params: Any, user_id: int, previous: Any
+        key: str, params: Any, user_id: int, previous: Any, **_: Any
     ) -> NodeResult:
         calls.append((key, previous))
         return NodeResult({}, None)  # a false logic.if
@@ -208,7 +208,7 @@ def test_siblings_run_in_parallel(
     started: list[str] = []
     both_started = asyncio.Event()
 
-    async def reaction(key: str, *args: Any) -> NodeResult:
+    async def reaction(key: str, *args: Any, **kwargs: Any) -> NodeResult:
         started.append(key)
         if len(started) == 2:
             both_started.set()
@@ -242,3 +242,30 @@ def test_turned_off_workflow_runs_nothing(
     run_workflow(workflow_id, {"n": 1}, factory)
 
     assert calls == []
+
+
+def test_each_node_gets_the_event_and_the_outputs_above_it(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workflow_id = add_workflow(
+        db,
+        ["a", "b", "c", "d"],
+        [(None, "a", "out"), ("a", "b", "out"), ("b", "c", "out"), ("a", "d", "out")],
+    )
+    seen: dict[str, tuple[Any, dict[str, Any]]] = {}
+
+    async def reaction(
+        key: str, params: Any, user_id: int, previous: Any, **context: Any
+    ) -> NodeResult:
+        seen[key] = (context["trigger"], dict(context["nodes"]))
+        return NodeResult({"from": key})
+
+    monkeypatch.setattr(workflows_service, "run_reaction", reaction)
+
+    run_workflow(workflow_id, {"n": 1}, factory)
+
+    assert seen["a"] == ({"n": 1}, {})
+    assert seen["b"] == ({"n": 1}, {"a": {"from": "a"}})
+    assert seen["c"] == ({"n": 1}, {"a": {"from": "a"}, "b": {"from": "b"}})
+    # d is a sibling of b: it never sees b's output.
+    assert seen["d"] == ({"n": 1}, {"a": {"from": "a"}})

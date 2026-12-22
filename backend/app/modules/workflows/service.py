@@ -19,6 +19,7 @@ from app.models.node import Node
 from app.models.workflow import Workflow
 from app.modules.connectors import (
     reaction_branches,
+    referenced_nodes,
     run_reaction,
     validate_reaction,
 )
@@ -37,7 +38,13 @@ def update_workflow(
     wrong, `InvalidGraphError` is raised and nothing has changed. The caller
     commits.
     """
-    check_graph(update.nodes, update.edges, validate_reaction, reaction_branches)
+    check_graph(
+        update.nodes,
+        update.edges,
+        validate_reaction,
+        reaction_branches,
+        referenced_nodes,
+    )
 
     workflow.name = update.name
     if update.enable is not None:
@@ -86,12 +93,13 @@ def graph_to_schema(
 class _Tree:
     """What a run needs, loaded before any REAction runs.
 
-    `nodes`: node id -> (type, params). `children`: (parent node id, or None
+    `nodes`: node id -> (ref, type, params). `children`: (parent node id, or None
     for the trigger, and branch) -> the ids of the nodes hanging from it, in
     edge order.
     """
 
-    nodes: dict[int, tuple[str, dict[str, Any]]]
+    nodes: dict[int, tuple[str, str, dict[str, Any]]]
+    """node id -> (ref, type, params)"""
     children: dict[tuple[int | None, str], list[int]]
 
 
@@ -102,7 +110,7 @@ def _load_tree(nodes: Sequence[Node], edges: Sequence[Edge]) -> _Tree:
             edge.target_node_id
         )
     return _Tree(
-        nodes={node.id: (node.type, dict(node.params)) for node in nodes},
+        nodes={node.id: (node.ref, node.type, dict(node.params)) for node in nodes},
         children=children,
     )
 
@@ -131,29 +139,42 @@ def run_workflow(
 async def _run_tree(tree: _Tree, user_id: int, event: dict[str, Any]) -> None:
     """Run every node from the trigger on: each one gets the output of its parent.
 
+    Each node also gets the event (`{{trigger.name}}`) and the outputs of the
+    nodes above it in the tree, by ref (`{{nodes.<ref>.name}}`).
+
     The nodes hanging from the trigger get the event. After a node, only the
     nodes on the branch it took run; a branch with no node, or no branch at all
     (a false `logic.if`), ends that path. Sibling nodes run in parallel. A failing node
     stops its own subtree only, since the nodes below depend on its output.
     """
 
-    async def run_from(node_id: int, previous: dict[str, Any]) -> None:
+    async def run_from(
+        node_id: int, previous: dict[str, Any], above: dict[str, dict[str, Any]]
+    ) -> None:
         if node_id not in tree.nodes:
             return
-        reaction, params = tree.nodes[node_id]
+        ref, reaction, params = tree.nodes[node_id]
         try:
-            result = await run_reaction(reaction, params, user_id, previous)
+            result = await run_reaction(
+                reaction, params, user_id, previous, trigger=event, nodes=above
+            )
         except Exception:  # noqa: BLE001 - TODO: log it once logging is added
             return
         if result.branch is not None:
-            await run_children(node_id, result.branch, result.output)
+            # A new dict: the siblings of this node must not see its output.
+            below = {**above, ref: result.output}
+            await run_children(node_id, result.branch, result.output, below)
 
     async def run_children(
-        parent: int | None, branch: str, output: dict[str, Any]
+        parent: int | None,
+        branch: str,
+        output: dict[str, Any],
+        above: dict[str, dict[str, Any]],
     ) -> None:
         children = tree.children.get((parent, branch), [])
         await asyncio.gather(
-            *(run_from(child, output) for child in children), return_exceptions=True
+            *(run_from(child, output, above) for child in children),
+            return_exceptions=True,
         )
 
-    await run_children(None, DEFAULT_BRANCH, event)
+    await run_children(None, DEFAULT_BRANCH, event, {})

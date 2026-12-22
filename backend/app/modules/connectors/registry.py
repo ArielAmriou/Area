@@ -26,7 +26,7 @@ nodes can hang from (ADR-0015). Most have one, `out`; `logic.if` has `true`.
 """
 
 import datetime as dt
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -207,16 +207,21 @@ async def run_reaction(
     params: dict[str, Any],
     user_id: int,
     previous_node: dict[str, Any] | None = None,
+    *,
+    trigger: dict[str, Any] | None = None,
+    nodes: Mapping[str, dict[str, Any]] | None = None,
 ) -> NodeResult:
     """Run the REAction `key`: its output for the next nodes, and their branch.
 
     A branch of `None` ends the path: no next node runs (a false `logic.if`).
 
     - `params`: the JSON saved for this node of the workflow. Its placeholders
-      (`{{previous.name}}`, `{{previous_node}}`) are replaced by the output of
-      the previous node before the check, see `link_previous_to_next.py`.
+      (`{{previous.name}}`, `{{trigger.name}}`, `{{nodes.<ref>.name}}`...) are
+      filled before the check, see `link_previous_to_next.py`.
     - `user_id`: owner of the workflow, to find their credentials.
-    - `previous_node`: output of the previous node, or `None`.
+    - `previous_node`: output of the parent node, or `None`.
+    - `trigger`: the event that started the run, or `None`.
+    - `nodes`: the outputs of the nodes before this one in the tree, by ref.
 
     Raises `ValueError` if the key is unknown, if `params` are invalid
     (`pydantic.ValidationError` is a `ValueError`) or if the REAction took a
@@ -226,7 +231,7 @@ async def run_reaction(
     if key not in REACTIONS:
         raise ValueError(f"unknown reaction: {key}")
     reaction = REACTIONS[key]
-    filled = fill_params(params, previous_node)
+    filled = fill_params(params, previous_node, trigger=trigger, nodes=nodes)
     validated = reaction.model.model_validate(filled)
     result = await reaction.run(validated, user_id, previous_node)
     if not isinstance(result, NodeResult):

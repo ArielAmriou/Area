@@ -1,5 +1,6 @@
 """Connectors module: one folder per third-party service, listed in registry.py."""
 
+from .link_previous_to_next import referenced_nodes
 from .registry import (
     check_action,
     next_run_at,
@@ -15,6 +16,7 @@ __all__ = [
     "check_action",
     "next_run_at",
     "reaction_branches",
+    "referenced_nodes",
     "router",
     "run_reaction",
     "validate_reaction",

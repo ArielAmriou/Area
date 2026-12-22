@@ -88,13 +88,19 @@ result.branch  # the branch they hang from: "out", "true" for logic.if, None to 
 ### Placeholders in `params`
 
 The user can write placeholders in the texts of the saved JSON. `run_reaction` replaces them
-with the previous node's output before checking the JSON, so a REAction never sees them
+with the data of the run before checking the JSON, so a REAction never sees them
 (`app/modules/connectors/link_previous_to_next.py`).
 
 | Placeholder | Replaced by |
 |---|---|
-| `{{previous.subject}}` | the value of the field `subject` |
-| `{{previous_node}}` | the whole output, one `name: value` line per field |
+| `{{previous.subject}}` | the field `subject` of the parent node's output |
+| `{{previous_node}}` | the parent node's whole output, one `name: value` line per field |
+| `{{trigger.subject}}` | the field `subject` of the event that started the run (`trigger=`) |
+| `{{nodes.<ref>.subject}}` | the field `subject` of the output of the node `<ref>` (`nodes=`) |
+
+`{{nodes.<ref>.x}}` must name a node above this one in the tree (its parent, the parent of its
+parent...): saving a workflow where it names a sibling, a node below or an unknown node is
+refused with `422`. The runner passes `trigger` and `nodes` to `run_reaction`.
 
 ```python
 run_reaction(
@@ -105,7 +111,7 @@ run_reaction(
 )  # sends "New mail from paul@example.com: Invoice"
 ```
 
-Without a previous node, or for a field that does not exist, the placeholder becomes an empty
+Without that data, or for a field that does not exist, the placeholder becomes an empty
 text. Placeholders are filled in dicts and lists too (such as `embeds`).
 
 | Error | Cause |
