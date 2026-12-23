@@ -232,6 +232,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflows/{workflow_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run My Workflow
+         * @description Run the saved REActions of a workflow of the logged-in user once, now.
+         *
+         *     This is the manual trigger: it does not wait for the action, does not
+         *     change its next run, and works even when the workflow is turned off. The
+         *     first REAction gets `{"trigger": "manual", "fired_at": <UTC ISO date>}` as
+         *     its previous node. The run starts once the answer (`202`) is sent. A
+         *     workflow of someone else is answered like one that does not exist (`404`).
+         */
+        post: operations["run_my_workflow_workflows__workflow_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflows/{workflow_id}": {
         parameters: {
             query?: never;
@@ -267,26 +293,6 @@ export interface paths {
          *     answered like one that does not exist (`404`).
          */
         delete: operations["delete_my_workflow_workflows__workflow_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/discord/webhook": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Discord Webhook
-         * @description First draft. Will need changes when login and db are completed
-         */
-        post: operations["discord_webhook_discord_webhook_post"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -353,27 +359,6 @@ export interface components {
             params_schema: {
                 [key: string]: unknown;
             };
-        };
-        /** DiscordJson */
-        DiscordJson: {
-            /** Content */
-            content?: string | null;
-            /** Embeds */
-            embeds?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** Components */
-            components?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** Poll */
-            poll?: {
-                [key: string]: unknown;
-            } | null;
-            /** Allowed Mentions */
-            allowed_mentions?: {
-                [key: string]: unknown;
-            } | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -857,6 +842,51 @@ export interface operations {
             };
         };
     };
+    run_my_workflow_workflows__workflow_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Workflow not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The workflow has no REAction */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_my_workflow_workflows__workflow_id__get: {
         parameters: {
             query?: never;
@@ -933,37 +963,6 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    discord_webhook_discord_webhook_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DiscordJson"];
-            };
-        };
         responses: {
             /** @description Successful Response */
             204: {
