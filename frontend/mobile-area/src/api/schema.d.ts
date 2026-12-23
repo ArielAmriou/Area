@@ -241,27 +241,30 @@ export interface paths {
         };
         /**
          * Read My Workflow
-         * @description A whole workflow of the logged-in user: its action and its REActions.
+         * @description A whole workflow of the logged-in user: its action, its nodes and its edges.
          *
          *     A workflow of someone else is answered like one that does not exist (`404`).
          */
         get: operations["read_my_workflow_workflows__workflow_id__get"];
         /**
          * Save My Workflow
-         * @description Save a workflow of the logged-in user: name, switch, action and REActions.
+         * @description Save a workflow of the logged-in user: name, switch, action, nodes and edges.
          *
-         *     The REActions of the body replace all the old ones, in the order given: send
-         *     the whole list, not only what changed. `action` is optional: missing keeps
-         *     the current one, `null` removes it, a value replaces it. A workflow of
-         *     someone else is answered like one that does not exist (`404`). If the action
-         *     or a REAction is unknown or invalid, the answer is `422` and nothing is
-         *     changed.
+         *     The nodes and edges of the body replace all the old ones: send the whole
+         *     graph, not only what changed. It must be a tree that starts at the trigger
+         *     (an edge with `"source": "trigger"`): every node has exactly one parent, and
+         *     an edge leaves from a branch its source has (`branches` in `GET /reactions`).
+         *     `action` is optional: missing keeps the current one, `null` removes it, a
+         *     value replaces it. To only rename or turn on/off, use `PATCH`. A workflow of
+         *     someone else is answered like one that does not exist (`404`). If the action,
+         *     a node or an edge is wrong, the answer is `422` with its place in `loc`, and
+         *     nothing is changed.
          */
         put: operations["save_my_workflow_workflows__workflow_id__put"];
         post?: never;
         /**
          * Delete My Workflow
-         * @description Delete a workflow of the logged-in user, with its action and REActions.
+         * @description Delete a workflow of the logged-in user, with its action, nodes and edges.
          *
          *     The action stops being checked at once. A workflow of someone else is
          *     answered like one that does not exist (`404`).
@@ -269,27 +272,14 @@ export interface paths {
         delete: operations["delete_my_workflow_workflows__workflow_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/discord/webhook": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
         /**
-         * Discord Webhook
-         * @description First draft. Will need changes when login and db are completed
+         * Patch My Workflow
+         * @description Rename a workflow of the logged-in user or turn it on or off.
+         *
+         *     Only the fields sent change: the action, the nodes and the edges are kept.
+         *     A workflow of someone else is answered like one that does not exist (`404`).
          */
-        post: operations["discord_webhook_discord_webhook_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
+        patch: operations["patch_my_workflow_workflows__workflow_id__patch"];
         trace?: never;
     };
 }
@@ -353,44 +343,45 @@ export interface components {
             params_schema: {
                 [key: string]: unknown;
             };
-        };
-        /** DiscordJson */
-        DiscordJson: {
-            /** Content */
-            content?: string | null;
-            /** Embeds */
-            embeds?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** Components */
-            components?: {
-                [key: string]: unknown;
-            }[] | null;
-            /** Poll */
-            poll?: {
-                [key: string]: unknown;
-            } | null;
-            /** Allowed Mentions */
-            allowed_mentions?: {
-                [key: string]: unknown;
-            } | null;
-        };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
+            /** Branches */
+            branches: string[];
         };
         /**
-         * ReactionNode
-         * @description One REAction of a workflow: its key (`discord.post_message`) and its JSON.
+         * GraphEdge
+         * @description A link from a node, or from the trigger (`"trigger"`), to the next node.
+         *
+         *     `branch` is the output of the source the edge leaves from: `out` for most
+         *     nodes, `true` for `logic.if` (see `branches` in `GET /reactions`).
          */
-        ReactionNode: {
+        GraphEdge: {
+            /** Source */
+            source: string;
+            /** Target */
+            target: string;
+            /**
+             * Branch
+             * @default out
+             */
+            branch: string;
+        };
+        /**
+         * GraphNode
+         * @description One REAction of a workflow: its id, its key (`discord.post_message`) and its JSON.
+         */
+        GraphNode: {
+            /** Id */
+            id: string;
             /** Type */
             type: string;
             /** Params */
             params: {
                 [key: string]: unknown;
             };
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /** ServiceEntry */
         ServiceEntry: {
@@ -460,7 +451,7 @@ export interface components {
         };
         /**
          * WorkflowFull
-         * @description A whole workflow: its fields, its action and its REActions, in order.
+         * @description A whole workflow: its fields, its action, its nodes and its edges.
          */
         WorkflowFull: {
             /** Id */
@@ -479,9 +470,21 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-            /** Reactions */
-            reactions: components["schemas"]["ReactionNode"][];
+            /** Nodes */
+            nodes: components["schemas"]["GraphNode"][];
+            /** Edges */
+            edges: components["schemas"]["GraphEdge"][];
             action: components["schemas"]["ActionNode"] | null;
+        };
+        /**
+         * WorkflowPatch
+         * @description Only the fields to change: the name, the switch, or both.
+         */
+        WorkflowPatch: {
+            /** Name */
+            name?: string | null;
+            /** Enable */
+            enable?: boolean | null;
         };
         /** WorkflowRead */
         WorkflowRead: {
@@ -504,7 +507,7 @@ export interface components {
         };
         /**
          * WorkflowSave
-         * @description The new content of a workflow: its name, REActions and, optionally, its action.
+         * @description The new content of a workflow: name, nodes, edges and, optionally, its action.
          *
          *     `action` missing: the current action is kept. `null`: the action is removed.
          *     A value: it replaces the current action.
@@ -514,8 +517,10 @@ export interface components {
             name: string;
             /** Enable */
             enable?: boolean | null;
-            /** Reactions */
-            reactions: components["schemas"]["ReactionNode"][];
+            /** Nodes */
+            nodes: components["schemas"]["GraphNode"][];
+            /** Edges */
+            edges: components["schemas"]["GraphEdge"][];
             action?: components["schemas"]["ActionNode"] | null;
         };
     };
@@ -952,25 +957,29 @@ export interface operations {
             };
         };
     };
-    discord_webhook_discord_webhook_post: {
+    patch_my_workflow_workflows__workflow_id__patch: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                workflow_id: number;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DiscordJson"];
+                "application/json": components["schemas"]["WorkflowPatch"];
             };
         };
         responses: {
             /** @description Successful Response */
-            204: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/json": components["schemas"]["WorkflowRead"];
+                };
             };
             /** @description Validation Error */
             422: {

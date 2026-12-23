@@ -4,7 +4,24 @@ on:
   workflow_call:
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.changes.outputs.backend }}
+      web: ${{ steps.changes.outputs.web }}
+      mobile: ${{ steps.changes.outputs.mobile }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Detect changed parts
+        id: changes
+        uses: ./.github/actions/changes
+
   backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -18,14 +35,17 @@ jobs:
           python-version: '3.14'
       - name: Install dependencies
         run: uv sync --locked
+      # --output-format=github: errors show as annotations on the PR diff.
       - name: Ruff (lint)
-        run: uv run ruff check .
+        run: uv run ruff check --output-format=github .
       - name: Ruff (format)
-        run: uv run ruff format --check .
+        run: uv run ruff format --check --diff .
       - name: Mypy
-        run: uv run mypy app
+        run: uv run mypy app --pretty
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -41,6 +61,8 @@ jobs:
         run: bun run lint
 
   mobile:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:

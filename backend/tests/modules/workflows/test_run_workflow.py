@@ -6,8 +6,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.models.edge import Edge
 from app.models.node import Node
 from app.models.workflow import Workflow
+from app.modules.connectors import NodeResult
 from app.modules.workflows import service as workflows_service
 
 from ...helpers import auth_header, login, register
@@ -19,11 +21,20 @@ def _user(client: TestClient, email: str) -> tuple[int, dict[str, str]]:
 
 
 def _create(db: Session, user_id: int, *keys: str, enable: bool = True) -> int:
+    """A workflow whose nodes (ref = type = key) form a chain from the trigger."""
     workflow = Workflow(user_id=user_id, name="Morning", enable=enable)
     db.add(workflow)
     db.flush()
-    for position, key in enumerate(keys):
-        db.add(Node(workflow_id=workflow.id, position=position, type=key, params={}))
+    nodes = [
+        Node(workflow_id=workflow.id, ref=key, type=key, params={}) for key in keys
+    ]
+    db.add_all(nodes)
+    db.flush()
+    sources: list[int | None] = [None, *(node.id for node in nodes)]
+    db.add_all(
+        Edge(workflow_id=workflow.id, source_node_id=source, target_node_id=node.id)
+        for source, node in zip(sources, nodes, strict=False)
+    )
     db.commit()
     return workflow.id
 
@@ -34,10 +45,10 @@ def calls(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, Any]]:
     ran: list[tuple[str, Any]] = []
 
     async def reaction(
-        key: str, params: dict[str, Any], user_id: int, previous: Any
-    ) -> dict[str, Any]:
+        key: str, params: dict[str, Any], user_id: int, previous: Any, **_: Any
+    ) -> NodeResult:
         ran.append((key, previous))
-        return {"from": key}
+        return NodeResult({"from": key})
 
     monkeypatch.setattr(workflows_service, "run_reaction", reaction)
     return ran
