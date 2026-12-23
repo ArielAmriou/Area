@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models.workflow import Workflow
 
-from ...helpers import auth_header, login, register
+from ...helpers import auth_header, chain, graph, login, register
 
 EVERY_5_MIN = {"type": "timer.every", "params": {"type": "minutes", "minutes": 5}}
 
@@ -34,7 +34,7 @@ def test_returns_the_whole_workflow(client: TestClient, db: Session) -> None:
         json={
             "name": "Morning",
             "action": EVERY_5_MIN,
-            "reactions": [_discord("first"), _discord("second")],
+            **chain(_discord("first"), _discord("second")),
         },
         headers=headers,
     )
@@ -50,12 +50,13 @@ def test_returns_the_whole_workflow(client: TestClient, db: Session) -> None:
         "created_at",
         "updated_at",
         "action",
-        "reactions",
+        "nodes",
+        "edges",
     }
     assert body["id"] == workflow_id
     assert body["name"] == "Morning"
     assert body["action"] == EVERY_5_MIN
-    assert body["reactions"] == [_discord("first"), _discord("second")]
+    assert graph(body) == chain(_discord("first"), _discord("second"))
 
 
 def test_reads_the_same_thing_that_put_returned(
@@ -65,14 +66,14 @@ def test_reads_the_same_thing_that_put_returned(
     workflow_id = _create(db, user_id)
     saved = client.put(
         f"/workflows/{workflow_id}",
-        json={"name": "w", "action": EVERY_5_MIN, "reactions": [_discord("x")]},
+        json={"name": "w", "action": EVERY_5_MIN, **chain(_discord("x"))},
         headers=headers,
     ).json()
 
     assert client.get(f"/workflows/{workflow_id}", headers=headers).json() == saved
 
 
-def test_a_new_workflow_has_no_action_and_no_reaction(
+def test_a_new_workflow_has_no_action_and_no_node(
     client: TestClient, db: Session
 ) -> None:
     user_id, headers = _user(client, "alice@example.com")
@@ -81,7 +82,7 @@ def test_a_new_workflow_has_no_action_and_no_reaction(
     body = client.get(f"/workflows/{workflow_id}", headers=headers).json()
 
     assert body["action"] is None
-    assert body["reactions"] == []
+    assert graph(body) == {"nodes": [], "edges": []}
 
 
 def test_a_workflow_of_someone_else_is_not_found(
