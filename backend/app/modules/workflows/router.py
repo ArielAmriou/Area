@@ -1,13 +1,20 @@
 from collections.abc import Sequence
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
+from sqlalchemy.orm import sessionmaker
 
 from app.dependencies import CurrentUser, DbSession
 from app.models.workflow import Workflow
 
-from .repository import create_workflow, get_user_workflows
+from .repository import (
+    create_workflow,
+    get_user_workflow,
+    get_user_workflows,
+    get_workflow_nodes,
+)
 from .schemas import WorkflowCreate, WorkflowRead
+from .service import manual_event, run_workflow
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
 
@@ -41,3 +48,37 @@ def create_my_workflow(
     db.commit()
     db.refresh(workflow)
     return workflow
+
+
+@router.post(
+    "/{workflow_id}/run",
+    status_code=status.HTTP_202_ACCEPTED,
+    responses={
+        status.HTTP_404_NOT_FOUND: {"description": "Workflow not found"},
+        status.HTTP_409_CONFLICT: {"description": "The workflow has no REAction"},
+    },
+)
+def run_my_workflow(
+    workflow_id: int,
+    current_user: CurrentUser,
+    db: DbSession,
+    background_tasks: BackgroundTasks,
+) -> None:
+    """Run the saved REActions of a workflow of the logged-in user once, now.
+
+    This is the manual trigger: it does not wait for the action, does not
+    change its next run, and works even when the workflow is turned off. The
+    first REAction gets `{"trigger": "manual", "fired_at": <UTC ISO date>}` as
+    its previous node. The run starts once the answer (`202`) is sent. A
+    workflow of someone else is answered like one that does not exist (`404`).
+    """
+    workflow = get_user_workflow(db, current_user.id, workflow_id)
+    if workflow is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workflow not found")
+    if not get_workflow_nodes(db, workflow.id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The workflow has no REAction")
+    # A new session on the same database as this request's, for the run.
+    factory = sessionmaker(bind=db.get_bind(), expire_on_commit=False)
+    background_tasks.add_task(
+        run_workflow, workflow.id, manual_event(), factory, ignore_switch=True
+    )

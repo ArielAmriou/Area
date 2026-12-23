@@ -61,16 +61,19 @@ def run_workflow(
     workflow_id: int,
     event: dict[str, Any],
     session_factory: sessionmaker[Session] = SessionLocal,
+    *,
+    ignore_switch: bool = False,
 ) -> None:
     """Run the workflow's REAction nodes once for `event`, in position order.
 
     The nodes are loaded first, and the REActions run with no database
     connection open, since they call external services. Does nothing if the
-    workflow was deleted, is turned off or has no node.
+    workflow was deleted, has no node, or is turned off (unless
+    `ignore_switch`: a manual run works on a workflow that is off).
     """
     with session_factory() as db:
         workflow = get_workflow(db, workflow_id)
-        if workflow is None or not workflow.enable:
+        if workflow is None or not (workflow.enable or ignore_switch):
             return
         user_id = workflow.user_id
         nodes = [
@@ -79,6 +82,11 @@ def run_workflow(
         ]
     if nodes:
         asyncio.run(_run_nodes(nodes, user_id, event))
+
+
+def manual_event() -> dict[str, Any]:
+    """The event of a manual run. Like a timer event, it says when it fired (UTC)."""
+    return {"trigger": "manual", "fired_at": dt.datetime.now(dt.UTC).isoformat()}
 
 
 async def _run_nodes(
