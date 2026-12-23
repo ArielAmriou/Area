@@ -25,6 +25,7 @@ const paths = {
   check: ["m5 12 5 5L20 7"],
   close: ["M18 6 6 18M6 6l12 12"],
   trash: ["M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"],
+  split: ["M16 3h5v5M8 3H3v5", "M12 22v-8.3a4 4 0 0 0-1.2-2.9L3 3", "m15 9 6-6"],
 } as const;
 
 export type IconName = keyof typeof paths;

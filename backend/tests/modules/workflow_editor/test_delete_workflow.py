@@ -4,11 +4,12 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.models.edge import Edge
 from app.models.hook import Hook
 from app.models.node import Node
 from app.models.workflow import Workflow, WorkflowArchive
 
-from ...helpers import auth_header, login, register
+from ...helpers import auth_header, chain, login, register
 
 EVERY_5_MIN = {"type": "timer.every", "params": {"type": "minutes", "minutes": 5}}
 
@@ -35,7 +36,7 @@ def _save(client: TestClient, headers: dict[str, str], workflow_id: int) -> None
         json={
             "name": "Morning",
             "action": EVERY_5_MIN,
-            "reactions": [_discord("first"), _discord("second")],
+            **chain(_discord("first"), _discord("second")),
         },
         headers=headers,
     )
@@ -55,7 +56,7 @@ def test_deletes_the_workflow_with_its_content(client: TestClient, db: Session) 
     assert response.content == b""
     assert client.get(f"/workflows/{workflow_id}", headers=headers).status_code == 404
     assert client.get("/workflows/", headers=headers).json() == []
-    for model in (Node, Hook, WorkflowArchive):
+    for model in (Node, Edge, Hook, WorkflowArchive):
         assert db.scalars(select(model)).all() == []
 
 
@@ -81,6 +82,7 @@ def test_keeps_the_other_workflows(client: TestClient, db: Session) -> None:
     assert [w["id"] for w in remaining] == [second]
     assert len(db.scalars(select(Hook)).all()) == 1
     assert len(db.scalars(select(Node)).all()) == 2
+    assert len(db.scalars(select(Edge)).all()) == 2
 
 
 def test_another_users_workflow_is_404_and_kept(

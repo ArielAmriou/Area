@@ -19,18 +19,25 @@ An action has two functions:
 Every REAction function has the same shape:
 
     async def run_x(params: XModel, user_id: int, previous_node: dict | None) -> dict
+
+It returns its output, a `dict`, or a `NodeResult` (output + branch) when it
+chooses its branch. A REAction declares its `branches`: the outputs the next
+nodes can hang from (ADR-0015). Most have one, `out`; `logic.if` has `true`.
 """
 
 import datetime as dt
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from pydantic import BaseModel
 
+from app.models.edge import DEFAULT_BRANCH
+
 from .discord import DiscordJson, run_post_message
 from .link_previous_to_next import fill_params
 from .logic import IfJson, run_if
+from .result import NodeResult
 from .telegram import TelegramJson, run_send_message
 from .timer import EveryJson, OnceJson, check_timer, next_every, next_once
 
@@ -125,7 +132,7 @@ def next_run_at(
 
 
 ReactionFunction = Callable[
-    [Any, int, dict[str, Any] | None], Awaitable[dict[str, Any]]
+    [Any, int, dict[str, Any] | None], Awaitable[dict[str, Any] | NodeResult]
 ]
 
 
@@ -142,6 +149,8 @@ class Reaction:
     description: str
     model: type[BaseModel]
     run: ReactionFunction
+    branches: tuple[str, ...] = (DEFAULT_BRANCH,)
+    """The outputs the next nodes can hang from."""
 
 
 REACTIONS: dict[str, Reaction] = {
@@ -167,6 +176,7 @@ REACTIONS: dict[str, Reaction] = {
         ),
         model=IfJson,
         run=run_if,
+        branches=("true",),
     ),
 }
 
@@ -185,27 +195,47 @@ def validate_reaction(key: str, params: dict[str, Any]) -> None:
     REACTIONS[key].model.model_validate(params)
 
 
+def reaction_branches(key: str) -> tuple[str, ...]:
+    """The branches of the REAction `key`. Raises `ValueError` if it is unknown."""
+    if key not in REACTIONS:
+        raise ValueError(f"unknown reaction: {key}")
+    return REACTIONS[key].branches
+
+
 async def run_reaction(
     key: str,
     params: dict[str, Any],
     user_id: int,
     previous_node: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    """Run the REAction `key` and return what it publishes for the next node.
+    *,
+    trigger: dict[str, Any] | None = None,
+    nodes: Mapping[str, dict[str, Any]] | None = None,
+) -> NodeResult:
+    """Run the REAction `key`: its output for the next nodes, and their branch.
+
+    A branch of `None` ends the path: no next node runs (a false `logic.if`).
 
     - `params`: the JSON saved for this node of the workflow. Its placeholders
-      (`{{previous.name}}`, `{{previous_node}}`) are replaced by the output of
-      the previous node before the check, see `link_previous_to_next.py`.
+      (`{{previous.name}}`, `{{trigger.name}}`, `{{nodes.<ref>.name}}`...) are
+      filled before the check, see `link_previous_to_next.py`.
     - `user_id`: owner of the workflow, to find their credentials.
-    - `previous_node`: output of the previous node, or `None`.
+    - `previous_node`: output of the parent node, or `None`.
+    - `trigger`: the event that started the run, or `None`.
+    - `nodes`: the outputs of the nodes before this one in the tree, by ref.
 
-    Raises `ValueError` if the key is unknown or if `params` are invalid
-    (`pydantic.ValidationError` is a `ValueError`). Errors of the REAction
-    itself, such as `DiscordError`, are not caught here.
+    Raises `ValueError` if the key is unknown, if `params` are invalid
+    (`pydantic.ValidationError` is a `ValueError`) or if the REAction took a
+    branch it does not declare. Errors of the REAction itself, such as
+    `DiscordError`, are not caught here.
     """
     if key not in REACTIONS:
         raise ValueError(f"unknown reaction: {key}")
     reaction = REACTIONS[key]
-    filled = fill_params(params, previous_node)
+    filled = fill_params(params, previous_node, trigger=trigger, nodes=nodes)
     validated = reaction.model.model_validate(filled)
-    return await reaction.run(validated, user_id, previous_node)
+    result = await reaction.run(validated, user_id, previous_node)
+    if not isinstance(result, NodeResult):
+        result = NodeResult(result)
+    if result.branch is not None and result.branch not in reaction.branches:
+        raise ValueError(f"{key} took an undeclared branch: {result.branch}")
+    return result
