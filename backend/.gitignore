@@ -12,3 +12,9 @@ __pycache__/
 
 # Local env files
 .env
+
+# Test coverage and reports
+.coverage
+htmlcov/
+coverage.xml
+pytest.xml
