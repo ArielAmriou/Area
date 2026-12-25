@@ -1,6 +1,6 @@
 # ADR-0012: Save a workflow, its action and its REActions, in one request
 
-- **Status:** Proposed
+- **Status:** Superseded by [ADR-0015](0015-store-a-workflow-as-a-tree-of-nodes-linked-by-edges.md)
 - **Date:** 2026-12-13
 - **Deciders:** Leroy Antoine
 - **Scope:** backend

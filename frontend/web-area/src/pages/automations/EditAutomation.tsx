@@ -13,6 +13,17 @@ import {
 import { serviceLook } from "../../api/services";
 import BuilderCanvas, { type CanvasStep } from "../../components/builder/BuilderCanvas";
 import StepPanel, { type Step } from "../../components/builder/StepPanel";
+import {
+  OUT,
+  TRIGGER,
+  addParallelStep,
+  deleteStep,
+  insertStep,
+  newStepId,
+  stepOrder,
+  updateStep,
+  type Tree,
+} from "../../components/builder/tree";
 import FormAlert from "../../components/form/FormAlert";
 import AppLayout from "../../components/layout/AppLayout";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -20,7 +31,7 @@ import Icon from "../../components/ui/Icon";
 import { iconButton, primaryButton, secondaryButton } from "../../components/ui/styles";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 
-const TRIGGER_ID = "trigger";
+const TRIGGER_ID = TRIGGER;
 
 const timeFormat = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" });
 
@@ -39,9 +50,16 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
     type: workflow.action?.type ?? "",
     params: workflow.action?.params ?? {},
   });
-  const [steps, setSteps] = useState<Step[]>(() =>
-    workflow.reactions.map(({ type, params }) => ({ id: crypto.randomUUID(), type, params })),
-  );
+  const [tree, setTree] = useState<Tree>(() => ({
+    steps: workflow.nodes.map(({ id, type, params }) => ({ id, type, params })),
+    edges: workflow.edges.map(({ source, target, branch }) => ({ source, target, branch: branch ?? OUT })),
+  }));
+  const { steps, edges } = tree;
+  // Numbers from top to bottom, branch by branch; the trigger is step 1.
+  const order = stepOrder(edges);
+  const numbers = new Map(order.map((id, i) => [id, i + 2]));
+  const numberOf = (id: string) => numbers.get(id) ?? 0;
+  const branchesOf = (type: string) => catalog.reactions.find((item) => item.key === type)?.branches ?? [OUT];
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isPending, setPending] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -70,10 +88,10 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
   };
 
   const save = async (enable: boolean) => {
-    const empty = steps.findIndex((step) => step.type === "");
-    if (empty !== -1) {
-      setError({ message: `Step ${empty + 2}: choose what it does.`, stepId: steps[empty].id });
-      setSelectedId(steps[empty].id);
+    const empty = order.find((id) => steps.find((step) => step.id === id)?.type === "");
+    if (empty !== undefined) {
+      setError({ message: `Step ${numberOf(empty)}: choose what it does.`, stepId: empty });
+      setSelectedId(empty);
       return;
     }
     setError(null);
@@ -83,19 +101,29 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
         name,
         enable,
         action: trigger.type ? { type: trigger.type, params: trigger.params } : null,
-        reactions: steps.map(({ type, params }) => ({ type, params })),
+        nodes: steps.map(({ id, type, params }) => ({ id, type, params })),
+        edges,
       });
       if (result.ok) {
         setOn(result.workflow.enable);
         setSavedAt(new Date());
         return;
       }
-      // The trigger is step 1, the REActions come after it.
-      const step = result.step === "action" ? trigger : result.step !== undefined ? steps[result.step] : undefined;
-      if (step) {
-        const number = result.step === "action" ? 1 : steps.indexOf(step) + 2;
-        setError({ message: `Step ${number}: ${result.message ?? "check its settings."}`, stepId: step.id });
-        setSelectedId(step.id);
+      // The nodes and edges were sent in the order of `steps` and `edges`. An edge is shown on the
+      // step it leads to.
+      const { part } = result;
+      const stepId =
+        part?.kind === "action"
+          ? TRIGGER_ID
+          : part?.kind === "nodes"
+            ? steps[part.index]?.id
+            : part?.kind === "edges"
+              ? edges[part.index]?.target
+              : undefined;
+      if (stepId) {
+        const number = stepId === TRIGGER_ID ? 1 : numberOf(stepId);
+        setError({ message: `Step ${number}: ${result.message ?? "check its settings."}`, stepId });
+        setSelectedId(stepId);
       } else if (result.status === 422) {
         setError({ message: result.message ?? "The name can't be used. Try another one." });
       } else {
@@ -108,9 +136,9 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
     }
   };
 
-  const addStep = (index: number) => {
-    const step: Step = { id: crypto.randomUUID(), type: "", params: {} };
-    setSteps([...steps.slice(0, index), step, ...steps.slice(index)]);
+  const addStep = (source: string, branch: string, parallel: boolean) => {
+    const step: Step = { id: newStepId(steps), type: "", params: {} };
+    setTree((parallel ? addParallelStep : insertStep)(tree, source, branch, step));
     setSelectedId(step.id);
   };
 
@@ -121,6 +149,8 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
       title: item?.name ?? empty,
       tile: item ? serviceLook(item.service).tile : undefined,
       error: error?.stepId === step.id ? "Check this step" : undefined,
+      // A trigger has a single output; an empty step too, until its type is chosen.
+      branches: step.id === TRIGGER_ID || !item ? [OUT] : (item.branches ?? [OUT]),
     };
   };
   const canvasSteps = steps.map((step) => toCanvas(step, catalog.reactions, "Choose an action"));
@@ -233,10 +263,13 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
       <div className="flex grow flex-wrap items-start gap-8 border-t border-separator bg-sunken p-8 max-sm:p-4">
         <div className="min-w-0 flex-[999_1_560px]">
           <BuilderCanvas
+            edges={edges}
+            numbers={numbers}
             selectedId={selectedId}
             steps={canvasSteps}
             trigger={toCanvas(trigger, catalog.actions, "Choose what starts it")}
-            onAdd={addStep}
+            onAddParallel={(source, branch) => addStep(source, branch, true)}
+            onInsert={(source, branch) => addStep(source, branch, false)}
             onSelect={setSelectedId}
           />
         </div>
@@ -264,22 +297,24 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
               error={error?.stepId === selectedId ? error.message : undefined}
               items={catalog.reactions}
               kind="Then"
-              number={selectedIndex + 2}
+              number={numberOf(steps[selectedIndex].id)}
               step={steps[selectedIndex]}
               onChange={(step) => {
-                setSteps(steps.map((s) => (s.id === step.id ? step : s)));
+                setTree(updateStep(tree, step, branchesOf(step.type)));
                 clearError(step.id);
               }}
               onClose={() => setSelectedId(null)}
               onDelete={() => {
-                setSteps(steps.filter((s) => s.id !== selectedId));
+                setTree(deleteStep(tree, steps[selectedIndex].id));
                 setSelectedId(null);
                 clearError(steps[selectedIndex].id);
               }}
             />
           )}
           {selectedId === null && (
-            <p className="text-sm text-muted">Select a step to change its settings, or add one with +.</p>
+            <p className="text-sm text-muted">
+              Select a step to change its settings, or add one with +. Steps side by side run at the same time.
+            </p>
           )}
         </div>
       </div>

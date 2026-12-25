@@ -66,7 +66,7 @@ const texts = {
   Then: {
     empty: "Choose an action",
     choice: "What the step does",
-    footer: "Steps run from top to bottom.",
+    footer: "The steps below it run after it.",
     delete: "Delete the step",
   },
 };
@@ -118,9 +118,11 @@ function StepPanel({ step, kind, number, items, error, onChange, onDelete, onClo
             <div className="flex items-start gap-2 rounded-[10px] bg-sunken p-3 text-sm text-muted">
               <Icon small name="info" />
               <p>
-                To use what the step before gives, write <code className={code}>{"{{previous.name}}"}</code> in a
+                To use what the step just above gives, write <code className={code}>{"{{previous.name}}"}</code> in a
                 field, with the name of one of its values, or <code className={code}>{"{{previous_node}}"}</code> for
-                all of them. After a timer: <code className={code}>{"{{previous.date}}"}</code>.
+                all of them. After a timer: <code className={code}>{"{{previous.date}}"}</code>. What started the
+                automation: <code className={code}>{"{{trigger.name}}"}</code>. Steps below this one can use what it
+                gives with <code className={code}>{`{{nodes.${step.id}.name}}`}</code>.
               </p>
             </div>
           )}

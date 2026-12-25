@@ -25,3 +25,6 @@ lighthouse-report
 *.njsproj
 *.sln
 *.sw?
+
+# Test coverage
+coverage/
