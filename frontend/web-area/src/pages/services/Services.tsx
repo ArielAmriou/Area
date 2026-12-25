@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button } from "@heroui/react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import FormAlert from "../../components/form/FormAlert";
 import AppLayout from "../../components/layout/AppLayout";
 import Icon, { type IconName } from "../../components/ui/Icon";
@@ -8,23 +10,25 @@ import { iconButton, pageTitle, primaryButton, secondaryButton, surface } from "
 import { listServices, type Service, type ServiceState } from "../../api/services";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
 
-const stateStyle: Record<ServiceState, { icon: IconName; color: string; label: string }> = {
-  connected: { icon: "success", color: "text-success", label: "Connected" },
-  expired: { icon: "warning", color: "text-warning", label: "Needs attention" },
-  disconnected: { icon: "notConnected", color: "text-muted", label: "Not connected" },
-  builtIn: { icon: "success", color: "text-success", label: "Ready to use" },
+const stateStyle: Record<ServiceState, { icon: IconName; color: string }> = {
+  connected: { icon: "success", color: "text-success" },
+  expired: { icon: "warning", color: "text-warning" },
+  disconnected: { icon: "notConnected", color: "text-muted" },
+  builtIn: { icon: "success", color: "text-success" },
 };
 
 // TODO: start the OAuth flows and the disconnection once the server exposes them
 // (until then the server only lists services that need no account).
 function ServiceAction({ service }: { service: Service }) {
+  const { t } = useTranslation();
+  const name = service.name;
   switch (service.state) {
     case "connected":
       return (
         <button
-          aria-label={`Disconnect ${service.name}`}
+          aria-label={t("services.disconnect", { name })}
           className={`${iconButton} tip-end`}
-          data-tip={`Disconnect ${service.name}`}
+          data-tip={t("services.disconnect", { name })}
           type="button"
         >
           <Icon name="logout" />
@@ -32,22 +36,22 @@ function ServiceAction({ service }: { service: Service }) {
       );
     case "expired":
       return (
-        <Button aria-label={`Reconnect ${service.name}`} className={primaryButton}>
-          Reconnect
+        <Button aria-label={t("services.reconnectName", { name })} className={primaryButton}>
+          {t("services.reconnect")}
         </Button>
       );
     case "disconnected":
       return (
-        <Button aria-label={`Connect ${service.name}`} className={`${secondaryButton} px-6`} variant="outline">
-          Connect
+        <Button aria-label={t("services.connectName", { name })} className={`${secondaryButton} px-6`} variant="outline">
+          {t("services.connect")}
         </Button>
       );
     case "builtIn":
       return (
         <span
-          aria-label="Nothing to connect"
+          aria-label={t("services.nothingToConnect")}
           className="tip-end inline-grid size-12 shrink-0 cursor-help place-items-center rounded-[10px] text-muted"
-          data-tip="Nothing to connect"
+          data-tip={t("services.nothingToConnect")}
           role="img"
           tabIndex={0}
         >
@@ -57,20 +61,18 @@ function ServiceAction({ service }: { service: Service }) {
   }
 }
 
-function plural(count: number, word: string): string {
-  return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
-
 /** "2 triggers", "1 reaction", "2 triggers, 1 reaction". */
-function capabilities({ actionCount, reactionCount }: Service): string {
+function capabilities({ actionCount, reactionCount }: Service, t: TFunction): string {
   const parts = [];
-  if (actionCount > 0) parts.push(plural(actionCount, "trigger"));
-  if (reactionCount > 0) parts.push(plural(reactionCount, "reaction"));
+  if (actionCount > 0) parts.push(t("services.trigger", { count: actionCount }));
+  if (reactionCount > 0) parts.push(t("services.reaction", { count: reactionCount }));
   return parts.join(", ");
 }
 
 function ServiceCard({ service }: { service: Service }) {
-  const { icon, color, label } = stateStyle[service.state];
+  const { t } = useTranslation();
+  const { icon, color } = stateStyle[service.state];
+  const label = t(`services.${service.state}`);
   return (
     <li
       className={`${surface} flex flex-wrap items-center gap-4 p-6 max-sm:p-4 ${
@@ -85,7 +87,7 @@ function ServiceCard({ service }: { service: Service }) {
             <Icon small name={icon} />
             {label}
           </span>
-          <span className="text-muted">· {capabilities(service)}</span>
+          <span className="text-muted">· {capabilities(service, t)}</span>
         </p>
       </div>
       <ServiceAction service={service} />
@@ -95,6 +97,7 @@ function ServiceCard({ service }: { service: Service }) {
 
 /** The services of the server, with their connection state (design 4). */
 function Services() {
+  const { t } = useTranslation();
   const user = useCurrentUser();
   // undefined while loading, null when the server can't be reached.
   const [services, setServices] = useState<Service[] | null | undefined>(undefined);
@@ -114,15 +117,15 @@ function Services() {
   const linked = toLink.filter((s) => s.state === "connected" || s.state === "expired").length;
   const expired = list.filter((s) => s.state === "expired").map((s) => s.name);
   const warning =
-    expired.length > 0 ? `Reconnect ${expired.join(", ")}: the automations that use it are paused.` : null;
+    expired.length > 0 ? t("services.reconnectWarning", { names: expired.join(", ") }) : null;
 
   return (
     <AppLayout user={user}>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <h1 className={pageTitle}>Services</h1>
+        <h1 className={pageTitle}>{t("services.title")}</h1>
         {toLink.length > 0 && (
           <p className="text-sm text-muted">
-            {linked} of {toLink.length} connected
+            {t("services.linked", { linked, total: toLink.length })}
           </p>
         )}
       </div>
@@ -136,9 +139,9 @@ function Services() {
         </div>
       )}
 
-      {services === null && <FormAlert message="Can't load the services. Check your connection and reload the page." />}
+      {services === null && <FormAlert message={t("services.loadError")} />}
 
-      <ul aria-label="Available services" className="grid grid-cols-[repeat(auto-fill,minmax(min(360px,100%),1fr))] gap-4">
+      <ul aria-label={t("services.listLabel")} className="grid grid-cols-[repeat(auto-fill,minmax(min(360px,100%),1fr))] gap-4">
         {list.map((service) => (
           <ServiceCard key={service.id} service={service} />
         ))}

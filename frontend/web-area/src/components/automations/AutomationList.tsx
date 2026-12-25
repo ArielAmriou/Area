@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router";
 import { deleteWorkflow, setWorkflowOn, type Automation, type AutomationStatus } from "../../api/automations";
 import ConfirmDialog from "../ui/ConfirmDialog";
@@ -6,6 +7,8 @@ import Icon, { type IconName } from "../ui/Icon";
 import OnOffSwitch from "../ui/OnOffSwitch";
 import ServiceFlow from "./ServiceFlow";
 import { iconButton, surface } from "../ui/styles";
+import { timeAgo } from "../../i18n/format";
+import { useLanguage } from "../../i18n/useLanguage";
 
 const statusStyle: Record<AutomationStatus | "on" | "off", { icon: IconName; color: string }> = {
   failed: { icon: "failed", color: "text-danger" },
@@ -24,7 +27,10 @@ type AutomationRowProps = {
 };
 
 function AutomationRow({ automation, onToggle, onDelete }: AutomationRowProps) {
-  const { name, steps, isOn, status, statusLabel, detail, offDetail } = automation;
+  const { t } = useTranslation();
+  const language = useLanguage();
+  const { name, steps, isOn, status, statusLabel, updatedAt, offDetail } = automation;
+  const detail = t("automations.updated", { when: timeAgo(updatedAt, language) });
   const shown = isOn ? (status ?? "on") : "off";
   const { icon, color } = statusStyle[shown];
 
@@ -40,20 +46,25 @@ function AutomationRow({ automation, onToggle, onDelete }: AutomationRowProps) {
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <span className={`inline-flex items-center gap-1.25 font-semibold whitespace-nowrap ${color}`}>
             <Icon small name={icon} />
-            {isOn ? (statusLabel ?? "On") : "Off"}
+            {isOn ? (statusLabel ?? t("automations.on")) : t("automations.off")}
           </span>
           <span className="text-muted">· {isOn ? detail : (offDetail ?? detail)}</span>
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <OnOffSwitch isOn={isOn} label={name} onChange={onToggle} />
-        <RouterLink aria-label={`Edit ${name}`} className={iconButton} data-tip="Edit" to={`/automations/${automation.id}/edit`}>
+        <RouterLink
+          aria-label={t("automations.edit", { name })}
+          className={iconButton}
+          data-tip={t("automations.editTip")}
+          to={`/automations/${automation.id}/edit`}
+        >
           <Icon name="pencil" />
         </RouterLink>
         <button
-          aria-label={`Delete ${name}`}
+          aria-label={t("automations.deleteName", { name })}
           className={`${iconButton} tip-end`}
-          data-tip="Delete"
+          data-tip={t("automations.deleteTip")}
           type="button"
           onClick={onDelete}
         >
@@ -77,6 +88,7 @@ type Notice = { message: string; isError?: boolean; undo?: { id: string; isOn: b
 
 /** The automations of the account, each with its last status, an on/off switch and its links. */
 function AutomationList({ initial, onDeleted }: AutomationListProps) {
+  const { t } = useTranslation();
   const [automations, setAutomations] = useState(initial);
   const [notice, setNotice] = useState<Notice | null>(null);
   // The automation the confirmation is about. It is kept after closing, so the closing dialog
@@ -96,11 +108,21 @@ function AutomationList({ initial, onDeleted }: AutomationListProps) {
     setNotice(null);
     if (await setWorkflowOn(Number(id), isOn)) {
       setNotice(
-        canUndo ? { message: `${target.name} is ${isOn ? "on" : "off"}.`, undo: { id, isOn: !isOn } } : null,
+        canUndo
+          ? {
+              message: isOn ? t("automations.isOn", { name: target.name }) : t("automations.isOff", { name: target.name }),
+              undo: { id, isOn: !isOn },
+            }
+          : null,
       );
     } else {
       setOn(id, !isOn);
-      setNotice({ message: `Can't turn ${target.name} ${isOn ? "on" : "off"}. Try again.`, isError: true });
+      setNotice({
+        message: isOn
+          ? t("automations.cantTurnOn", { name: target.name })
+          : t("automations.cantTurnOff", { name: target.name }),
+        isError: true,
+      });
     }
   };
 
@@ -113,13 +135,13 @@ function AutomationList({ initial, onDeleted }: AutomationListProps) {
       // 404: it was already deleted, from another tab for example.
       if (status === 204 || status === 404) {
         setAutomations((list) => list.filter((a) => a.id !== id));
-        setNotice({ message: `${name} was deleted.` });
+        setNotice({ message: t("automations.deleted", { name }) });
         onDeleted?.(id);
       } else {
-        setNotice({ message: `Can't delete ${name}. Try again.`, isError: true });
+        setNotice({ message: t("automations.cantDelete", { name }), isError: true });
       }
     } catch {
-      setNotice({ message: "Can't reach the server. Try again.", isError: true });
+      setNotice({ message: t("common.cantReach"), isError: true });
     } finally {
       setDeleting(false);
       setConfirming(false);
@@ -145,14 +167,14 @@ function AutomationList({ initial, onDeleted }: AutomationListProps) {
                 type="button"
                 onClick={() => notice.undo && void toggle(notice.undo.id, notice.undo.isOn, false)}
               >
-                Undo
+                {t("automations.undo")}
               </button>
             )}
           </div>
         )}
       </div>
 
-      <ul aria-label="Automations" className={surface}>
+      <ul aria-label={t("automations.listLabel")} className={surface}>
         {automations.map((automation) => (
           <AutomationRow
             key={automation.id}
@@ -167,15 +189,15 @@ function AutomationList({ initial, onDeleted }: AutomationListProps) {
       </ul>
 
       <ConfirmDialog
-        confirmLabel="Delete"
+        confirmLabel={t("common.delete")}
         isOpen={isConfirming}
         isPending={isDeleting}
-        title="Delete this automation?"
+        title={t("automations.confirmTitle")}
         onConfirm={() => void confirmDelete()}
         onOpenChange={setConfirming}
       >
         <p>
-          <strong>{toDelete?.name}</strong> will stop and be deleted with its steps. This can't be undone.
+          <strong>{toDelete?.name}</strong> {t("automations.confirmText")}
         </p>
       </ConfirmDialog>
     </>

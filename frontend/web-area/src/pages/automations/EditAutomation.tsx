@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Input, Label, TextField } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate, useParams } from "react-router";
 import {
   deleteWorkflow,
@@ -30,10 +31,10 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import Icon from "../../components/ui/Icon";
 import { iconButton, primaryButton, secondaryButton } from "../../components/ui/styles";
 import { useCurrentUser } from "../../hooks/useCurrentUser";
+import { formatTime } from "../../i18n/format";
+import { useLanguage } from "../../i18n/useLanguage";
 
 const TRIGGER_ID = TRIGGER;
-
-const timeFormat = new Intl.DateTimeFormat("en", { hour: "numeric", minute: "2-digit" });
 
 /** Error of a save: a message, and the step it is about when the server says which one. */
 type SaveError = { message: string; stepId?: string };
@@ -41,6 +42,8 @@ type SaveError = { message: string; stepId?: string };
 type Catalog = { actions: CatalogItem[]; reactions: CatalogItem[] };
 
 function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalog }) {
+  const { t } = useTranslation();
+  const language = useLanguage();
   const [name, setName] = useState(workflow.name);
   const [isRenaming, setRenaming] = useState(false);
   const [isOn, setOn] = useState(workflow.enable);
@@ -78,9 +81,9 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
         navigate("/", { replace: true });
         return;
       }
-      setError({ message: "Can't delete the automation. Try again." });
+      setError({ message: t("editor.cantDelete") });
     } catch {
-      setError({ message: "Can't reach the server. Try again." });
+      setError({ message: t("common.cantReach") });
     } finally {
       setDeleting(false);
       setConfirmingDelete(false);
@@ -90,7 +93,7 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
   const save = async (enable: boolean) => {
     const empty = order.find((id) => steps.find((step) => step.id === id)?.type === "");
     if (empty !== undefined) {
-      setError({ message: `Step ${numberOf(empty)}: choose what it does.`, stepId: empty });
+      setError({ message: t("editor.chooseStep", { number: numberOf(empty) }), stepId: empty });
       setSelectedId(empty);
       return;
     }
@@ -122,15 +125,18 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
               : undefined;
       if (stepId) {
         const number = stepId === TRIGGER_ID ? 1 : numberOf(stepId);
-        setError({ message: `Step ${number}: ${result.message ?? "check its settings."}`, stepId });
+        setError({
+          message: t("editor.stepError", { number, message: result.message ?? t("editor.checkSettings") }),
+          stepId,
+        });
         setSelectedId(stepId);
       } else if (result.status === 422) {
-        setError({ message: result.message ?? "The name can't be used. Try another one." });
+        setError({ message: result.message ?? t("newAutomation.nameRefused") });
       } else {
-        setError({ message: "Something went wrong. Try again." });
+        setError({ message: t("common.somethingWrong") });
       }
     } catch {
-      setError({ message: "Can't reach the server. Try again." });
+      setError({ message: t("common.cantReach") });
     } finally {
       setPending(false);
     }
@@ -148,12 +154,12 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
       id: step.id,
       title: item?.name ?? empty,
       tile: item ? serviceLook(item.service).tile : undefined,
-      error: error?.stepId === step.id ? "Check this step" : undefined,
+      error: error?.stepId === step.id ? t("editor.checkStep") : undefined,
       // A trigger has a single output; an empty step too, until its type is chosen.
       branches: step.id === TRIGGER_ID || !item ? [OUT] : (item.branches ?? [OUT]),
     };
   };
-  const canvasSteps = steps.map((step) => toCanvas(step, catalog.reactions, "Choose an action"));
+  const canvasSteps = steps.map((step) => toCanvas(step, catalog.reactions, t("editor.chooseAction")));
   const selectedIndex = steps.findIndex((step) => step.id === selectedId);
   const clearError = (id: string) => {
     if (error?.stepId === id) setError(null);
@@ -165,30 +171,30 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="flex min-w-0 items-center gap-2">
             <RouterLink
-              aria-label="Back to my automations"
+              aria-label={t("editor.back")}
               className={`${iconButton} border-2 border-edge bg-surface`}
-              data-tip="Back"
+              data-tip={t("editor.backTip")}
               to="/"
             >
               <Icon name="arrowLeft" />
             </RouterLink>
             {isRenaming ? (
               <>
-                <h1 className="sr-only">Edit the automation</h1>
+                <h1 className="sr-only">{t("editor.editTitle")}</h1>
                 <TextField
-                  aria-label="Name of the automation"
+                  aria-label={t("editor.nameLabel")}
                   className="ml-2 w-80 max-w-full"
                   maxLength={50}
                   value={name}
                   onChange={setName}
                 >
-                  <Label className="sr-only">Name of the automation</Label>
+                  <Label className="sr-only">{t("editor.nameLabel")}</Label>
                   <Input autoFocus className="h-12 text-[19px] font-bold" />
                 </TextField>
                 <button
-                  aria-label="Confirm the name"
+                  aria-label={t("editor.confirmName")}
                   className={`${iconButton} border-2 border-edge bg-surface`}
-                  data-tip="Confirm"
+                  data-tip={t("editor.confirmTip")}
                   disabled={name.trim() === ""}
                   type="button"
                   onClick={() => setRenaming(false)}
@@ -200,9 +206,9 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
               <>
                 <h1 className="ml-2 truncate text-xl font-bold tracking-tight">{name}</h1>
                 <button
-                  aria-label="Rename"
+                  aria-label={t("editor.rename")}
                   className={iconButton}
-                  data-tip="Rename"
+                  data-tip={t("editor.rename")}
                   type="button"
                   onClick={() => setRenaming(true)}
                 >
@@ -216,13 +222,13 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
               }`}
             >
               <Icon small name={isOn ? "success" : "paused"} />
-              {isOn ? "On" : "Off"}
+              {isOn ? t("automations.on") : t("automations.off")}
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <span aria-live="polite" className="mr-2 text-sm text-muted">
-              {savedAt && `Saved at ${timeFormat.format(savedAt)}`}
+              {savedAt && t("editor.savedAt", { time: formatTime(savedAt, language) })}
             </span>
             <Button
               className={`${secondaryButton} bg-surface px-6`}
@@ -231,7 +237,7 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
               variant="outline"
               onPress={() => void save(isOn)}
             >
-              Save
+              {t("editor.save")}
             </Button>
             <Button
               className={isOn ? `${secondaryButton} bg-surface px-6` : primaryButton}
@@ -240,12 +246,12 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
               onPress={() => void save(!isOn)}
             >
               {!isOn && <Icon small name="bolt" />}
-              {isOn ? "Turn off" : "Turn on"}
+              {isOn ? t("switch.turnOff") : t("switch.turnOn")}
             </Button>
             <button
-              aria-label="Delete the automation"
+              aria-label={t("editor.deleteLabel")}
               className={`${iconButton} tip-end border-2 border-edge bg-surface`}
-              data-tip="Delete"
+              data-tip={t("automations.deleteTip")}
               disabled={isRenaming || isPending}
               type="button"
               onClick={() => setConfirmingDelete(true)}
@@ -267,7 +273,7 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
             numbers={numbers}
             selectedId={selectedId}
             steps={canvasSteps}
-            trigger={toCanvas(trigger, catalog.actions, "Choose what starts it")}
+            trigger={toCanvas(trigger, catalog.actions, t("editor.chooseTrigger"))}
             onAddParallel={(source, branch) => addStep(source, branch, true)}
             onInsert={(source, branch) => addStep(source, branch, false)}
             onSelect={setSelectedId}
@@ -313,22 +319,22 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
           )}
           {selectedId === null && (
             <p className="text-sm text-muted">
-              Select a step to change its settings, or add one with +. Steps side by side run at the same time.
+              {t("editor.selectHint")}
             </p>
           )}
         </div>
       </div>
 
       <ConfirmDialog
-        confirmLabel="Delete"
+        confirmLabel={t("common.delete")}
         isOpen={isConfirmingDelete}
         isPending={isDeleting}
-        title="Delete this automation?"
+        title={t("automations.confirmTitle")}
         onConfirm={() => void onDelete()}
         onOpenChange={setConfirmingDelete}
       >
         <p>
-          <strong>{name}</strong> will stop and be deleted with its steps. This can't be undone.
+          <strong>{name}</strong> {t("automations.confirmText")}
         </p>
       </ConfirmDialog>
     </>
@@ -337,6 +343,7 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
 
 /** The automation editor (design 5): its steps on a canvas, and the settings of the selected one. */
 function EditAutomation() {
+  const { t } = useTranslation();
   const user = useCurrentUser();
   const { id } = useParams();
   // undefined while loading, null when the server can't be reached.
@@ -361,14 +368,14 @@ function EditAutomation() {
     <AppLayout fullWidth user={user}>
       {loaded === null && (
         <div className="p-8">
-          <FormAlert message="Can't load the automation. Check your connection and reload the page." />
+          <FormAlert message={t("editor.loadError")} />
         </div>
       )}
       {loaded && !loaded.workflow && (
         <div className="flex flex-col items-start gap-4 p-8">
-          <FormAlert message="This automation doesn't exist, or it belongs to another account." />
+          <FormAlert message={t("editor.notFound")} />
           <RouterLink className="font-semibold text-link underline underline-offset-4" to="/">
-            Back to my automations
+            {t("editor.back")}
           </RouterLink>
         </div>
       )}

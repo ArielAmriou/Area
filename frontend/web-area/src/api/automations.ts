@@ -16,33 +16,13 @@ export type Automation = {
   status?: AutomationStatus;
   /** Status label, such as "Retrying (2 of 3)". */
   statusLabel?: string;
-  /** Text after the status, such as "12 min ago". */
-  detail: string;
+  /** When it was last changed (ISO date): the row shows "updated 3 days ago". */
+  updatedAt: string;
   /** Text after "Off" when the automation is turned off. */
   offDetail?: string;
 };
 
 export type Idea = { id: string; title: string; steps: FlowStep[] };
-
-const relativeTime = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-
-const units: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["year", 365 * 24 * 3600],
-  ["month", 30 * 24 * 3600],
-  ["week", 7 * 24 * 3600],
-  ["day", 24 * 3600],
-  ["hour", 3600],
-  ["minute", 60],
-];
-
-/** "3 days ago", "yesterday", "now". */
-function timeAgo(isoDate: string): string {
-  const seconds = (new Date(isoDate).getTime() - Date.now()) / 1000;
-  for (const [unit, size] of units) {
-    if (Math.abs(seconds) >= size) return relativeTime.format(Math.round(seconds / size), unit);
-  }
-  return relativeTime.format(0, "second");
-}
 
 /**
  * A workflow of the server, as a row of the list. The server does not send the services of a
@@ -54,7 +34,7 @@ export function toAutomation(workflow: Workflow): Automation {
     name: workflow.name,
     steps: [],
     isOn: workflow.enable,
-    detail: `updated ${timeAgo(workflow.updated_at)}`,
+    updatedAt: workflow.updated_at,
   };
 }
 
