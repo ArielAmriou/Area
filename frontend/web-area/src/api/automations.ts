@@ -186,3 +186,15 @@ export async function deleteWorkflow(id: number): Promise<number> {
   });
   return response.status;
 }
+
+/**
+ * Runs the saved REActions of a workflow once, now (manual trigger), even if it is turned off.
+ * Answers the HTTP status: 202 when the run started, 409 when the workflow has no REAction. Throws
+ * only when the server can't be reached.
+ */
+export async function runWorkflow(id: number): Promise<number> {
+  const { response } = await client.POST("/workflows/{workflow_id}/run", {
+    params: { path: { workflow_id: id } },
+  });
+  return response.status;
+}

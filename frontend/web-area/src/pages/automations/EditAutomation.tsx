@@ -6,6 +6,7 @@ import {
   getWorkflow,
   listActions,
   listReactions,
+  runWorkflow,
   saveWorkflow,
   type CatalogItem,
   type WorkflowFull,
@@ -63,6 +64,8 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isPending, setPending] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [isRunning, setRunning] = useState(false);
+  const [ranAt, setRanAt] = useState<Date | null>(null);
   const [error, setError] = useState<SaveError | null>(null);
   const [isConfirmingDelete, setConfirmingDelete] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
@@ -87,12 +90,13 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
     }
   };
 
-  const save = async (enable: boolean) => {
+  /** Saves the automation. Answers true on success; otherwise shows the error. */
+  const save = async (enable: boolean): Promise<boolean> => {
     const empty = order.find((id) => steps.find((step) => step.id === id)?.type === "");
     if (empty !== undefined) {
       setError({ message: `Step ${numberOf(empty)}: choose what it does.`, stepId: empty });
       setSelectedId(empty);
-      return;
+      return false;
     }
     setError(null);
     setPending(true);
@@ -107,7 +111,8 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
       if (result.ok) {
         setOn(result.workflow.enable);
         setSavedAt(new Date());
-        return;
+        setRanAt(null);
+        return true;
       }
       // The nodes and edges were sent in the order of `steps` and `edges`. An edge is shown on the
       // step it leads to.
@@ -133,6 +138,31 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
       setError({ message: "Can't reach the server. Try again." });
     } finally {
       setPending(false);
+    }
+    return false;
+  };
+
+  /** Saves the automation, so the steps on screen are the ones that run, then runs it once now. */
+  const runNow = async () => {
+    if (steps.length === 0) {
+      setError({ message: "Add a step after the trigger before running the automation." });
+      return;
+    }
+    setRunning(true);
+    try {
+      if (!(await save(isOn))) return;
+      const status = await runWorkflow(workflow.id);
+      if (status === 202) {
+        setRanAt(new Date());
+      } else if (status === 409) {
+        setError({ message: "Add a step after the trigger before running the automation." });
+      } else {
+        setError({ message: "Can't run the automation. Try again." });
+      }
+    } catch {
+      setError({ message: "Can't reach the server. Try again." });
+    } finally {
+      setRunning(false);
     }
   };
 
@@ -222,12 +252,24 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
 
           <div className="flex flex-wrap items-center gap-2">
             <span aria-live="polite" className="mr-2 text-sm text-muted">
-              {savedAt && `Saved at ${timeFormat.format(savedAt)}`}
+              {ranAt
+                ? `Run started at ${timeFormat.format(ranAt)}`
+                : savedAt && `Saved at ${timeFormat.format(savedAt)}`}
             </span>
             <Button
               className={`${secondaryButton} bg-surface px-6`}
-              isDisabled={isRenaming}
-              isPending={isPending}
+              isDisabled={isRenaming || isPending}
+              isPending={isRunning}
+              variant="outline"
+              onPress={() => void runNow()}
+            >
+              <Icon small name="play" />
+              Run now
+            </Button>
+            <Button
+              className={`${secondaryButton} bg-surface px-6`}
+              isDisabled={isRenaming || isRunning}
+              isPending={isPending && !isRunning}
               variant="outline"
               onPress={() => void save(isOn)}
             >
@@ -235,7 +277,7 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
             </Button>
             <Button
               className={isOn ? `${secondaryButton} bg-surface px-6` : primaryButton}
-              isDisabled={isRenaming || isPending}
+              isDisabled={isRenaming || isPending || isRunning}
               variant={isOn ? "outline" : "primary"}
               onPress={() => void save(!isOn)}
             >
