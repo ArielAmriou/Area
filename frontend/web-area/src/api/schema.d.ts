@@ -282,6 +282,34 @@ export interface paths {
         patch: operations["patch_my_workflow_workflows__workflow_id__patch"];
         trace?: never;
     };
+    "/workflows/{workflow_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run My Workflow
+         * @description Run the saved REActions of a workflow of the logged-in user once, now.
+         *
+         *     This is the manual trigger: it does not wait for the action, does not
+         *     change its next run, and works even when the workflow is turned off. The
+         *     event is `{"trigger": "manual", "fired_at": <UTC ISO date>}`: the nodes
+         *     hanging from the trigger get it as their previous node, and every node can
+         *     read it with `{{trigger.name}}`. The run starts once the answer (`202`) is
+         *     sent. A workflow of someone else is answered like one that does not exist
+         *     (`404`).
+         */
+        post: operations["run_my_workflow_workflows__workflow_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -980,6 +1008,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkflowRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_my_workflow_workflows__workflow_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Workflow not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The workflow has no REAction */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
