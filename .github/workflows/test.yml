@@ -137,6 +137,33 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Jest
+        run: bun run test
+
+  # Accessibility score of the public web pages: rule in frontend/web-area/lighthouserc.json.
+  lighthouse:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend/web-area
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+      - name: Build
+        run: bun run build
+      - name: Lighthouse CI
+        run: bun run lighthouse
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: frontend/web-area/lighthouse-report
+          if-no-files-found: ignore
       - name: Jest (with coverage)
         run: bun run test --ci --coverage --coverageReporters=text --coverageReporters=json-summary
       - name: Coverage report
