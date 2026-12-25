@@ -81,7 +81,10 @@ The DevTools run was started on `https://localhost/`. When the user is logged ou
 
 ### Zoom and reflow (web client)
 
-**Method:** each screen is checked at **200% zoom** in a 1280 px wide window (Ctrl + `+`), and in a **320 px wide** viewport (DevTools device mode, zoom 100%).
+**Method:** each screen is checked at **200% zoom** of a 1280 × 800 window, and in a **320 px wide** viewport.
+
+- **Date:** 2026-12-25
+- **How:** a Playwright script drives Chromium, logged in with a test account. For 200% zoom it uses a 640 × 400 CSS px viewport drawn at twice the size, which is what the browser zoom does to a 1280 × 800 window. For reflow it uses a 320 × 640 viewport at 100%. On each page the script measures whether the page scrolls sideways and lists the elements that stick out on the right, then takes a full-page screenshot. Each screenshot was then checked by eye for cut-off or overlapping content.
 
 | WCAG rule (AA) | What is checked |
 | -------------- | --------------- |
@@ -92,19 +95,20 @@ The DevTools run was started on `https://localhost/`. When the user is logged ou
 
 | Screen | 1.4.4 (200% zoom) | 1.4.10 (320 px wide) | Notes |
 | ------ | ----------------- | -------------------- | ----- |
-| `/login` | - | - | |
-| `/register` | - | - | |
-| `/` (home) | Yes | - | Tested at 500 px wide so far (no problem), still to test at 320 px. |
-| `/services` | - | - | |
-| `/automations/new` | - | - | |
-| `/automations/:id/edit` | - | - | |
-| `/profile` | - | - | |
+| `/login` | Yes | No | At 320 px, the "Show password" button sits outside the password field and sticks out by 17 px: the page scrolls sideways. |
+| `/register` | Yes | No | Same problem as `/login`. |
+| `/` (home) | Yes | Yes | |
+| `/services` | Yes | Yes | |
+| `/automations/new` | Yes | Yes | |
+| `/automations/:id/edit` | Yes | No | At 320 px, the first step of the workflow is wider than the canvas: its left part (the step icon) is cut off. |
+| `/profile` | Yes | Yes | |
+
+At 320 px wide, the account button of the header moves to a second line under the logo. It stays visible and usable, so this is not a failure.
 
 **Evidence** (in [`evidence/`](evidence/)):
 
-- `normal_sized_window.png`: home page at 100%, for comparison.
-- `zoom_200%.png`: home page at 200% zoom.
-- `300_by_500_px_window.png`: home page in a 500 × 300 px viewport.
+- `normal_sized_window.png` and `zoom_200%.png`: home page at 100% and at 200% zoom in Chrome, taken by hand.
+- [`zoom-reflow/`](evidence/zoom-reflow/): one screenshot per page and mode from the script: `zoom200_<page>.png` (200% zoom) and `reflow320_<page>.png` (320 px wide).
 
 ### Screen reader (web client)
 
@@ -146,7 +150,7 @@ Not audited yet.
 
 ## Fixed
 
-No issue was found on the audited screens, so nothing had to be fixed.
+Nothing fixed yet.
 
 | Screen | Problem | WCAG criterion | Fix (PR) |
 | ------ | ------- | -------------- | -------- |
@@ -154,14 +158,13 @@ No issue was found on the audited screens, so nothing had to be fixed.
 
 ## Not fixed
 
-None so far.
-
-| Screen | Problem | Impact on users | Why not fixed |
-| ------ | ------- | --------------- | ------------- |
-| | | | |
+| Screen | Problem | WCAG criterion | Impact on users | Why not fixed |
+| ------ | ------- | -------------- | --------------- | ------------- |
+| `/login`, `/register` | At 320 px wide, the "Show password" button sits outside the password field and the page scrolls sideways by 17 px. | 1.4.10 Reflow | On a small phone or at high zoom, users must scroll sideways, and the button looks detached from the field it belongs to. | … |
+| `/automations/:id/edit` | At 320 px wide, the first step of the workflow is wider than the canvas and its left part is cut off. | 1.4.10 Reflow | On a small phone or at high zoom, users can't see the whole step, including its icon. | … |
 
 ## Still to audit
 
 - **Web, logged-in screens:** `/`, `/services`, `/automations/new`, `/automations/:id/edit`, `/profile`, with Lighthouse in DevTools (untick **Clear storage** to stay logged in), on desktop and mobile.
-- **Web, manual checks:** fill in the [Keyboard](#keyboard-web-client), [Zoom and reflow](#zoom-and-reflow-web-client) and [Screen reader](#screen-reader-web-client) tables.
+- **Web, manual checks:** fill in the [Screen reader](#screen-reader-web-client) table, and add `/services` to the [Keyboard](#keyboard-web-client) table.
 - **Mobile client:** every screen with TalkBack (Android) or VoiceOver (iOS), touch target size, text scaling, contrast.
