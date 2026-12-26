@@ -23,6 +23,7 @@ The detailed evidence (POCs, scoring grids, logs) lives in the spikes under [`sp
 | [0012](0012-save-a-workflow-with-its-action-and-reactions.md) | Save a workflow, its action and its REActions, in one request | backend | Proposed | 2026-12-13 |
 | [0013](0013-use-caddy-reverse-proxy-for-https.md) | Use a Caddy reverse proxy container for HTTPS | infrastructure | Proposed | 2026-12-13 |
 | [0014](0014-stop-a-workflow-with-a-condition-node.md) | Stop a workflow with a condition node registered as a REAction | backend | Proposed | 2026-12-14 |
+| [0015](0015-sign-in-with-google-through-oidc.md) | Sign in with Google through OpenID Connect, next to email and password | backend, persistence | Proposed | 2026-12-26 |
 
 ## Statuses
 

@@ -34,5 +34,13 @@ class Settings(BaseSettings):
     discord_webhook_url: str = ""
     telegram_bot_token: str = ""
 
+    # Sign in with Google (OIDC, ADR-0015). Empty client id: the feature is off.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    # Must be listed, exactly, in the Google OAuth client's authorized redirect URIs.
+    google_redirect_uri: str = "https://localhost:8443/auth/google/callback"
+    # Where the browser goes after signing in with Google (the web client).
+    web_url: str = "https://localhost"
+
 
 settings = Settings()

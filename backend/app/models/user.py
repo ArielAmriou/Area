@@ -18,7 +18,9 @@ class User(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
-    hashed_password: Mapped[str] = mapped_column(String(255))
+    # None for an account created through an external provider (OIDC, ADR-0015):
+    # it cannot log in with a password.
+    hashed_password: Mapped[str | None] = mapped_column(String(255))
     username: Mapped[str | None] = mapped_column(String(50))
     is_active: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default=true()
