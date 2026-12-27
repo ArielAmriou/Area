@@ -1,5 +1,5 @@
 // English texts of the web app: the reference language. Every other language has the same keys
-// (see `fr.ts`). Plurals use i18next's suffixes: `_one`, `_other`.
+// (see `fr.ts`, `es.ts`, `de.ts`, `it.ts`). Plurals use i18next's suffixes: `_one`, `_other`.
 // https://www.i18next.com/translation-function/plurals
 
 const en = {
@@ -14,10 +14,7 @@ const en = {
   language: {
     // This language. Read with t(), so a component shows it again when the language changes.
     code: "en",
-    // The button shows the other language, written in that language.
-    otherCode: "fr",
-    otherName: "Français",
-    switchTo: "Afficher le site en français",
+    choose: "Language",
   },
   layout: {
     mainNavigation: "Main navigation",

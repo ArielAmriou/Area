@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import type { Language } from ".";
+import { isLanguage, type Language } from ".";
 
 /**
  * The language the texts are shown in. It is read with t(), which changes with the language, so
@@ -7,5 +7,6 @@ import type { Language } from ".";
  */
 export function useLanguage(): Language {
   const { t } = useTranslation();
-  return t("language.code") === "fr" ? "fr" : "en";
+  const language = t("language.code");
+  return isLanguage(language) ? language : "en";
 }

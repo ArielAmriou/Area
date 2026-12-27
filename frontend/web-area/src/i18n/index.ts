@@ -5,16 +5,38 @@ import i18n from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 import en from "./locales/en";
+import de from "./locales/de";
+import es from "./locales/es";
 import fr from "./locales/fr";
+import it from "./locales/it";
 
-export const languages = ["en", "fr"] as const;
+export const languages = ["en", "fr", "es", "de", "it"] as const;
 export type Language = (typeof languages)[number];
+
+/** The name of each language, written in that language, so anyone finds theirs in the menu. */
+export const languageNames: Record<Language, string> = {
+  en: "English",
+  fr: "Français",
+  es: "Español",
+  de: "Deutsch",
+  it: "Italiano",
+};
+
+export function isLanguage(code: string | undefined): code is Language {
+  return languages.some((language) => language === code);
+}
 
 void i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources: { en: { translation: en }, fr: { translation: fr } },
+    resources: {
+      en: { translation: en },
+      fr: { translation: fr },
+      es: { translation: es },
+      de: { translation: de },
+      it: { translation: it },
+    },
     supportedLngs: languages,
     // "fr-FR" from the browser reads as "fr".
     load: "languageOnly",
@@ -27,7 +49,8 @@ void i18n
 
 /** The language the texts are shown in, for `Intl` formats and the `lang` of the page. */
 export function currentLanguage(): Language {
-  return i18n.resolvedLanguage === "fr" ? "fr" : "en";
+  const language = i18n.resolvedLanguage;
+  return isLanguage(language) ? language : "en";
 }
 
 // Screen readers and the browser read the page in the right language.

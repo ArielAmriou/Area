@@ -13,9 +13,7 @@ const fr: Translation = {
   },
   language: {
     code: "fr",
-    otherCode: "en",
-    otherName: "English",
-    switchTo: "Show the site in English",
+    choose: "Langue",
   },
   layout: {
     mainNavigation: "Navigation principale",

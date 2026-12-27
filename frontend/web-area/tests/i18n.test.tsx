@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Trans } from 'react-i18next'
-import i18n, { currentLanguage } from '../src/i18n'
+import i18n, { currentLanguage, languageNames, languages } from '../src/i18n'
 import { formatTime, timeAgo } from '../src/i18n/format'
 import en from '../src/i18n/locales/en'
+import de from '../src/i18n/locales/de'
+import es from '../src/i18n/locales/es'
 import fr from '../src/i18n/locales/fr'
+import italian from '../src/i18n/locales/it'
 
 /** Every key of a nested texts object, as "a.b.c". */
 function keysOf(texts: object, prefix = ''): string[] {
@@ -19,8 +22,23 @@ afterEach(async () => {
 })
 
 describe('translations', () => {
-  it('has the same keys in French as in English', () => {
-    expect(keysOf(fr).sort()).toEqual(keysOf(en).sort())
+  it.each([
+    ['French', fr],
+    ['Spanish', es],
+    ['German', de],
+    ['Italian', italian],
+  ])('has the same keys in %s as in English', (_, texts) => {
+    expect(keysOf(texts).sort()).toEqual(keysOf(en).sort())
+  })
+
+  it('names every language and gives its own code', async () => {
+    for (const language of languages) {
+      await i18n.changeLanguage(language)
+
+      expect(languageNames[language]).toBeTruthy()
+      expect(currentLanguage()).toBe(language)
+      expect(i18n.t('language.code')).toBe(language)
+    }
   })
 
   it('switches the texts and the language code', async () => {
@@ -37,7 +55,7 @@ describe('translations', () => {
   })
 
   it('falls back to English for a language it does not have', async () => {
-    await i18n.changeLanguage('de')
+    await i18n.changeLanguage('ja')
 
     expect(currentLanguage()).toBe('en')
     expect(i18n.t('home.title')).toBe('My automations')
