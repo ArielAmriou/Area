@@ -233,3 +233,40 @@ def mark_running_runs_dead(db: Session, error: str) -> int:
         .values(status=WorkflowStatus.DEAD, end_at=now)
     )
     return result.rowcount  # type: ignore[attr-defined]
+
+
+def get_workflow_runs(
+    db: Session, workflow_id: int, skip: int = 0, limit: int = 20
+) -> Sequence[WorkflowArchive]:
+    """The runs of the workflow, newest first."""
+    return db.scalars(
+        select(WorkflowArchive)
+        .where(WorkflowArchive.workflow_id == workflow_id)
+        .order_by(WorkflowArchive.start_at.desc(), WorkflowArchive.id.desc())
+        .offset(skip)
+        .limit(limit)
+    ).all()
+
+
+def get_workflow_run(
+    db: Session, workflow_id: int, run_id: int
+) -> WorkflowArchive | None:
+    """The run, only if it is a run of the workflow."""
+    return db.scalar(
+        select(WorkflowArchive).where(
+            WorkflowArchive.id == run_id, WorkflowArchive.workflow_id == workflow_id
+        )
+    )
+
+
+def get_run_steps(db: Session, run_id: int) -> Sequence[WorkflowRunStep]:
+    """The steps of the run, in the order they were saved.
+
+    A step is saved when its node starts, and the skipped ones at the end of
+    the run: this is the order the nodes started, then the skipped nodes.
+    """
+    return db.scalars(
+        select(WorkflowRunStep)
+        .where(WorkflowRunStep.run_id == run_id)
+        .order_by(WorkflowRunStep.id)
+    ).all()

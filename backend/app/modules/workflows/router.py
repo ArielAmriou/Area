@@ -5,15 +5,25 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from sqlalchemy.orm import sessionmaker
 
 from app.dependencies import CurrentUser, DbSession
-from app.models.workflow import RunTrigger, Workflow
+from app.models.workflow import RunTrigger, Workflow, WorkflowArchive
 
 from .repository import (
     create_workflow,
+    get_run_steps,
     get_user_workflow,
     get_user_workflows,
     get_workflow_graph,
+    get_workflow_run,
+    get_workflow_runs,
 )
-from .schemas import WorkflowCreate, WorkflowPatch, WorkflowRead
+from .schemas import (
+    RunDetail,
+    RunRead,
+    StepRead,
+    WorkflowCreate,
+    WorkflowPatch,
+    WorkflowRead,
+)
 from .service import manual_event, patch_workflow, run_workflow
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
@@ -107,4 +117,53 @@ def run_my_workflow(
         factory,
         ignore_switch=True,
         trigger=RunTrigger.MANUAL,
+    )
+
+
+@router.get(
+    "/{workflow_id}/runs",
+    response_model=list[RunRead],
+    responses={status.HTTP_404_NOT_FOUND: {"description": "Workflow not found"}},
+)
+def list_my_workflow_runs(
+    workflow_id: int,
+    current_user: CurrentUser,
+    db: DbSession,
+    skip: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> Sequence[WorkflowArchive]:
+    """The run history of a workflow of the logged-in user, newest first.
+
+    A run is listed as soon as it starts, as `running`: poll this route to see
+    it end. A workflow of someone else is answered like one that does not exist
+    (`404`).
+    """
+    workflow = get_user_workflow(db, current_user.id, workflow_id)
+    if workflow is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Workflow not found")
+    return get_workflow_runs(db, workflow.id, skip=skip, limit=limit)
+
+
+@router.get(
+    "/{workflow_id}/runs/{run_id}",
+    response_model=RunDetail,
+    responses={status.HTTP_404_NOT_FOUND: {"description": "Run not found"}},
+)
+def read_my_workflow_run(
+    workflow_id: int, run_id: int, current_user: CurrentUser, db: DbSession
+) -> RunDetail:
+    """One run of a workflow of the logged-in user, with the event and each step.
+
+    The steps appear while the run goes: poll this route until `status` is no
+    longer `running`. A run of another workflow, or a workflow of someone else,
+    is answered like one that does not exist (`404`).
+    """
+    workflow = get_user_workflow(db, current_user.id, workflow_id)
+    run = None if workflow is None else get_workflow_run(db, workflow.id, run_id)
+    if run is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Run not found")
+    return RunDetail(
+        **RunRead.model_validate(run).model_dump(),
+        event=run.event,
+        steps=[StepRead.model_validate(step) for step in get_run_steps(db, run.id)],
     )
