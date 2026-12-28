@@ -11,6 +11,14 @@ from app.models.edge import Edge
 from app.models.hook import Hook
 from app.models.node import Node
 from app.models.user import User
-from app.models.workflow import Workflow, WorkflowArchive
+from app.models.workflow import Workflow, WorkflowArchive, WorkflowRunStep
 
-__all__ = ["Edge", "Hook", "Node", "User", "Workflow", "WorkflowArchive"]
+__all__ = [
+    "Edge",
+    "Hook",
+    "Node",
+    "User",
+    "Workflow",
+    "WorkflowArchive",
+    "WorkflowRunStep",
+]

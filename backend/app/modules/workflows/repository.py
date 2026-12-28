@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.models.edge import Edge
 from app.models.node import Node
-from app.models.workflow import Workflow, WorkflowArchive
+from app.models.workflow import Workflow, WorkflowArchive, WorkflowRunStep
 
 
 def create_workflow(db: Session, user_id: int, name: str) -> Workflow:
@@ -80,6 +80,8 @@ def delete_workflow(db: Session, workflow: Workflow) -> None:
     """
     db.execute(delete(Edge).where(Edge.workflow_id == workflow.id))
     db.execute(delete(Node).where(Node.workflow_id == workflow.id))
+    runs = select(WorkflowArchive.id).where(WorkflowArchive.workflow_id == workflow.id)
+    db.execute(delete(WorkflowRunStep).where(WorkflowRunStep.run_id.in_(runs)))
     db.execute(
         delete(WorkflowArchive).where(WorkflowArchive.workflow_id == workflow.id)
     )
