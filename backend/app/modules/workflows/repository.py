@@ -206,3 +206,30 @@ def add_skipped_steps(
         )
         for ref, node_type in nodes
     )
+
+
+def mark_running_runs_dead(db: Session, error: str) -> int:
+    """Set every `running` run to `dead`, and its `running` steps to `failed`.
+
+    Only safe when no run can be going on, such as when the app starts: there
+    is a single API process (ADR-0009). Returns the number of runs marked. The
+    caller commits.
+    """
+    now = dt.datetime.now(dt.UTC)
+    running = select(WorkflowArchive.id).where(
+        WorkflowArchive.status == WorkflowStatus.RUNNING
+    )
+    db.execute(
+        update(WorkflowRunStep)
+        .where(
+            WorkflowRunStep.run_id.in_(running),
+            WorkflowRunStep.status == StepStatus.RUNNING,
+        )
+        .values(status=StepStatus.FAILED, error=error, end_at=now)
+    )
+    result = db.execute(
+        update(WorkflowArchive)
+        .where(WorkflowArchive.status == WorkflowStatus.RUNNING)
+        .values(status=WorkflowStatus.DEAD, end_at=now)
+    )
+    return result.rowcount  # type: ignore[attr-defined]

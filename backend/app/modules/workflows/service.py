@@ -33,6 +33,7 @@ from .repository import (
     finish_step,
     get_workflow,
     get_workflow_graph,
+    mark_running_runs_dead,
     replace_workflow_graph,
     start_run,
     start_step,
@@ -177,6 +178,23 @@ def run_workflow(
         finish_run(
             db, run_id, WorkflowStatus.FAILED if failed else WorkflowStatus.SUCCESS
         )
+
+
+INTERRUPTED_ERROR = "The server stopped while this node was running."
+"""The error of a step that was running when the server stopped."""
+
+
+def mark_interrupted_runs(
+    session_factory: sessionmaker[Session] = SessionLocal,
+) -> int:
+    """Mark the runs left `running` by a server that stopped as `dead`.
+
+    Called when the app starts, before the workers: no run can be going on
+    yet, so a `running` run is one the last process never finished. Its
+    running steps become `failed`. Returns the number of runs marked.
+    """
+    with session_factory.begin() as db:
+        return mark_running_runs_dead(db, INTERRUPTED_ERROR)
 
 
 def manual_event() -> dict[str, Any]:

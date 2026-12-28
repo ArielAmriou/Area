@@ -407,3 +407,34 @@ def test_a_run_that_does_not_start_is_not_recorded(
     run_workflow(999, {"n": 1}, factory)
 
     assert runs(db) == []
+
+
+def test_runs_left_running_are_marked_dead(
+    db: Session, factory: sessionmaker[Session]
+) -> None:
+    workflow_id = add_workflow(db, *chain("a"))
+    left = WorkflowArchive(workflow_id=workflow_id)
+    done = WorkflowArchive(workflow_id=workflow_id, status=WorkflowStatus.SUCCESS)
+    db.add_all([left, done])
+    db.flush()
+    db.add_all(
+        [
+            WorkflowRunStep(run_id=left.id, node_ref="cut", type="a"),
+            WorkflowRunStep(
+                run_id=left.id, node_ref="ended", type="a", status=StepStatus.SUCCESS
+            ),
+        ]
+    )
+    db.commit()
+
+    assert workflows_service.mark_interrupted_runs(factory) == 1
+
+    by_id = {run.id: run for run in runs(db)}
+    assert by_id[left.id].status == WorkflowStatus.DEAD
+    assert by_id[left.id].end_at is not None
+    assert by_id[done.id].status == WorkflowStatus.SUCCESS
+    recorded = steps(db)
+    assert recorded["cut"].status == StepStatus.FAILED
+    assert recorded["cut"].error == workflows_service.INTERRUPTED_ERROR
+    assert recorded["ended"].status == StepStatus.SUCCESS
+    assert recorded["ended"].error is None
