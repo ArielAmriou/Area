@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     postgres_db: str = "area"
     discord_webhook_url: str = ""
     telegram_bot_token: str = ""
+    mistral_api_key: str = ""
 
 
 settings = Settings()

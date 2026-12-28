@@ -52,7 +52,7 @@ def test_about_is_public_and_groups_the_registry_by_service(
     body = response.json()
     assert body["version"] == 1
     services = {service["name"]: service for service in body["services"]}
-    assert set(services) == {"timer", "discord", "logic", "telegram"}
+    assert set(services) == {"timer", "discord", "logic", "telegram", "ai"}
     assert services["timer"]["reactions"] == []
     assert services["discord"]["actions"] == []
 
