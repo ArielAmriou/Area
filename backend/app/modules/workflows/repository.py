@@ -4,15 +4,23 @@ Every function takes the session as a parameter: the caller opens and
 commits the transaction.
 """
 
-from collections.abc import Sequence
+import datetime as dt
+from collections.abc import Iterable, Sequence
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.models.edge import Edge
 from app.models.node import Node
-from app.models.workflow import Workflow, WorkflowArchive, WorkflowRunStep
+from app.models.workflow import (
+    RunTrigger,
+    StepStatus,
+    Workflow,
+    WorkflowArchive,
+    WorkflowRunStep,
+    WorkflowStatus,
+)
 
 
 def create_workflow(db: Session, user_id: int, name: str) -> Workflow:
@@ -123,3 +131,78 @@ def get_workflow_graph(
         select(Edge).where(Edge.workflow_id == workflow_id).order_by(Edge.id)
     ).all()
     return nodes, edges
+
+
+def start_run(
+    db: Session, workflow_id: int, trigger: RunTrigger, event: dict[str, Any]
+) -> int:
+    """Add a `running` run of the workflow and return its id. The caller commits."""
+    run = WorkflowArchive(
+        workflow_id=workflow_id,
+        trigger=trigger,
+        event=event,
+        start_at=dt.datetime.now(dt.UTC),
+    )
+    db.add(run)
+    db.flush()
+    return run.id
+
+
+def finish_run(db: Session, run_id: int, status: WorkflowStatus) -> None:
+    """Close the run with its final status. The caller commits."""
+    db.execute(
+        update(WorkflowArchive)
+        .where(WorkflowArchive.id == run_id)
+        .values(status=status, end_at=dt.datetime.now(dt.UTC))
+    )
+
+
+def start_step(db: Session, run_id: int, node_ref: str, node_type: str) -> int:
+    """Add a `running` step for a node that starts and return its id. The caller commits."""
+    step = WorkflowRunStep(
+        run_id=run_id,
+        node_ref=node_ref,
+        type=node_type,
+        start_at=dt.datetime.now(dt.UTC),
+    )
+    db.add(step)
+    db.flush()
+    return step.id
+
+
+def finish_step(
+    db: Session,
+    step_id: int,
+    status: StepStatus,
+    *,
+    branch: str | None = None,
+    output: dict[str, Any] | None = None,
+    error: str | None = None,
+) -> None:
+    """Close the step with how the node went. The caller commits."""
+    db.execute(
+        update(WorkflowRunStep)
+        .where(WorkflowRunStep.id == step_id)
+        .values(
+            status=status,
+            branch=branch,
+            output=output,
+            error=error,
+            end_at=dt.datetime.now(dt.UTC),
+        )
+    )
+
+
+def add_skipped_steps(
+    db: Session, run_id: int, nodes: Iterable[tuple[str, str]]
+) -> None:
+    """Add a `skipped` step for each (ref, type) of a node that did not run.
+
+    The caller commits.
+    """
+    db.add_all(
+        WorkflowRunStep(
+            run_id=run_id, node_ref=ref, type=node_type, status=StepStatus.SKIPPED
+        )
+        for ref, node_type in nodes
+    )

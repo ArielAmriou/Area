@@ -5,7 +5,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, status
 from sqlalchemy.orm import sessionmaker
 
 from app.dependencies import CurrentUser, DbSession
-from app.models.workflow import Workflow
+from app.models.workflow import RunTrigger, Workflow
 
 from .repository import (
     create_workflow,
@@ -101,5 +101,10 @@ def run_my_workflow(
     # A new session on the same database as this request's, for the run.
     factory = sessionmaker(bind=db.get_bind(), expire_on_commit=False)
     background_tasks.add_task(
-        run_workflow, workflow.id, manual_event(), factory, ignore_switch=True
+        run_workflow,
+        workflow.id,
+        manual_event(),
+        factory,
+        ignore_switch=True,
+        trigger=RunTrigger.MANUAL,
     )

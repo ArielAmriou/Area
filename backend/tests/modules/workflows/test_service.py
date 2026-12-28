@@ -4,12 +4,20 @@ import asyncio
 from typing import Any
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.models.edge import Edge
 from app.models.node import Node
 from app.models.user import User
-from app.models.workflow import Workflow
+from app.models.workflow import (
+    RunTrigger,
+    StepStatus,
+    Workflow,
+    WorkflowArchive,
+    WorkflowRunStep,
+    WorkflowStatus,
+)
 from app.modules.connectors import NodeResult
 from app.modules.workflows import run_workflow
 from app.modules.workflows import service as workflows_service
@@ -269,3 +277,133 @@ def test_each_node_gets_the_event_and_the_outputs_above_it(
     assert seen["c"] == ({"n": 1}, {"a": {"from": "a"}, "b": {"from": "b"}})
     # d is a sibling of b: it never sees b's output.
     assert seen["d"] == ({"n": 1}, {"a": {"from": "a"}})
+
+
+# The history: one `workflows_archive` row per run, one step per node.
+
+
+def runs(db: Session) -> list[WorkflowArchive]:
+    db.expire_all()
+    return list(db.scalars(select(WorkflowArchive).order_by(WorkflowArchive.id)))
+
+
+def steps(db: Session) -> dict[str, WorkflowRunStep]:
+    """The steps of every run, by node ref."""
+    db.expire_all()
+    return {step.node_ref: step for step in db.scalars(select(WorkflowRunStep))}
+
+
+def test_a_run_is_recorded_with_each_step(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workflow_id = add_workflow(db, *chain("first", "second"))
+    record(monkeypatch)
+
+    run_workflow(workflow_id, {"n": 1}, factory)
+
+    [run] = runs(db)
+    assert run.workflow_id == workflow_id
+    assert run.status == WorkflowStatus.SUCCESS
+    assert run.trigger == RunTrigger.HOOK
+    assert run.event == {"n": 1}
+    assert run.end_at is not None
+    recorded = steps(db)
+    assert set(recorded) == {"first", "second"}
+    for ref, step in recorded.items():
+        assert step.run_id == run.id
+        assert step.type == ref
+        assert step.status == StepStatus.SUCCESS
+        assert step.branch == "out"
+        assert step.output == {"from": ref}
+        assert step.start_at is not None
+        assert step.end_at is not None
+
+
+def test_the_run_and_the_step_are_running_while_the_node_runs(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workflow_id = add_workflow(db, *chain("slow"))
+    seen: list[tuple[WorkflowStatus, StepStatus]] = []
+
+    async def reaction(key: str, *args: Any, **kwargs: Any) -> NodeResult:
+        [run] = runs(db)
+        seen.append((run.status, steps(db)["slow"].status))
+        return NodeResult({})
+
+    monkeypatch.setattr(workflows_service, "run_reaction", reaction)
+
+    run_workflow(workflow_id, {"n": 1}, factory)
+
+    assert seen == [(WorkflowStatus.RUNNING, StepStatus.RUNNING)]
+    assert runs(db)[0].status == WorkflowStatus.SUCCESS
+
+
+def test_a_failing_node_fails_the_run_and_skips_its_subtree(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workflow_id = add_workflow(
+        db,
+        ["fails", "below", "sibling"],
+        [(None, "fails", "out"), ("fails", "below", "out"), (None, "sibling", "out")],
+    )
+    record(monkeypatch, failing=frozenset({"fails"}))
+
+    run_workflow(workflow_id, {"n": 1}, factory)
+
+    assert runs(db)[0].status == WorkflowStatus.FAILED
+    recorded = steps(db)
+    assert recorded["fails"].status == StepStatus.FAILED
+    assert recorded["fails"].error == "RuntimeError: service down"
+    assert recorded["fails"].output is None
+    assert recorded["sibling"].status == StepStatus.SUCCESS
+    assert recorded["below"].status == StepStatus.SKIPPED
+    assert recorded["below"].start_at is None
+
+
+def test_the_branch_not_taken_is_skipped(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workflow_id = add_workflow(
+        db,
+        ["if", "yes", "no"],
+        [(None, "if", "out"), ("if", "yes", "true"), ("if", "no", "false")],
+    )
+    record(monkeypatch, branches={"if": "true"})
+
+    run_workflow(workflow_id, {"n": 1}, factory)
+
+    assert runs(db)[0].status == WorkflowStatus.SUCCESS
+    recorded = steps(db)
+    assert recorded["if"].branch == "true"
+    assert recorded["yes"].status == StepStatus.SUCCESS
+    assert recorded["no"].status == StepStatus.SKIPPED
+
+
+def test_a_too_large_output_is_replaced_by_a_note(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workflow_id = add_workflow(db, *chain("big"))
+
+    async def reaction(key: str, *args: Any, **kwargs: Any) -> NodeResult:
+        return NodeResult({"text": "x" * workflows_service.MAX_OUTPUT_BYTES})
+
+    monkeypatch.setattr(workflows_service, "run_reaction", reaction)
+
+    run_workflow(workflow_id, {"n": 1}, factory)
+
+    output = steps(db)["big"].output
+    assert output is not None
+    assert output["truncated"] is True
+    assert output["size"] > workflows_service.MAX_OUTPUT_BYTES
+
+
+def test_a_run_that_does_not_start_is_not_recorded(
+    db: Session, factory: sessionmaker[Session], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    off = add_workflow(db, *chain("never.reached"), enable=False)
+    record(monkeypatch)
+
+    run_workflow(off, {"n": 1}, factory)
+    run_workflow(999, {"n": 1}, factory)
+
+    assert runs(db) == []
