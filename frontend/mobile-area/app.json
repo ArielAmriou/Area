@@ -31,7 +31,19 @@
         }
       ],
       "expo-secure-store",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": [
+            "en",
+            "fr",
+            "es",
+            "de",
+            "it"
+          ]
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
 import { colors, radius, space, targetMin } from "@/theme";
@@ -10,6 +11,7 @@ type Props = Omit<TextInputProps, "style" | "secureTextEntry"> & {
 };
 
 export function TextField({ label, labelAside, secret = false, ...inputProps }: Props) {
+  const { t } = useTranslation();
   const [shown, setShown] = useState(false);
 
   return (
@@ -36,7 +38,7 @@ export function TextField({ label, labelAside, secret = false, ...inputProps }: 
             style={styles.toggle}
           >
             <Text style={[styles.toggleText, { color: colors.primary }]}>
-              {shown ? "Hide" : "Show"}
+              {shown ? t("field.hide") : t("field.show")}
             </Text>
           </Pressable>
         )}
