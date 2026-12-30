@@ -22,7 +22,8 @@ Every REAction function has the same shape:
 
 It returns its output, a `dict`, or a `NodeResult` (output + branch) when it
 chooses its branch. A REAction declares its `branches`: the outputs the next
-nodes can hang from (ADR-0015). Most have one, `out`; `logic.if` has `true`.
+nodes can hang from (ADR-0015). Most have one, `out`; `logic.if` has `true`
+and `false`.
 """
 
 import datetime as dt
@@ -170,13 +171,14 @@ REACTIONS: dict[str, Reaction] = {
     ),
     "logic.if": Reaction(
         service="logic",
-        name="Continue only if",
+        name="If / else",
         description=(
-            "Compare two values. If the condition is false, the next steps do not run."
+            "Compare two values. The steps under 'true' run if the condition is "
+            "true, the steps under 'false' run if it is false."
         ),
         model=IfJson,
         run=run_if,
-        branches=("true",),
+        branches=("true", "false"),
     ),
 }
 
@@ -213,7 +215,7 @@ async def run_reaction(
 ) -> NodeResult:
     """Run the REAction `key`: its output for the next nodes, and their branch.
 
-    A branch of `None` ends the path: no next node runs (a false `logic.if`).
+    A branch of `None` ends the path: no next node runs.
 
     - `params`: the JSON saved for this node of the workflow. Its placeholders
       (`{{previous.name}}`, `{{trigger.name}}`, `{{nodes.<ref>.name}}`...) are

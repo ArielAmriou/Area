@@ -81,6 +81,32 @@ def test_saves_and_returns_a_tree_with_a_condition(
     ]
 
 
+def test_saves_a_condition_with_an_else(client: TestClient, db: Session) -> None:
+    url, headers = _setup(client, db)
+    body = {
+        "nodes": [
+            _node("check", CONDITION),
+            _node("yes", _discord("yes")),
+            _node("no", _discord("no")),
+        ],
+        "edges": [
+            _edge("trigger", "check"),
+            _edge("check", "yes", "true"),
+            _edge("check", "no", "false"),
+        ],
+    }
+
+    response = client.put(url, json={"name": "w", **body}, headers=headers)
+
+    assert response.status_code == 200, response.text
+    assert graph(response.json()) == body
+    assert _saved_edges(db) == [
+        (None, "check", "out"),
+        ("check", "yes", "true"),
+        ("check", "no", "false"),
+    ]
+
+
 def test_several_nodes_can_hang_from_the_same_branch(
     client: TestClient, db: Session
 ) -> None:
@@ -153,7 +179,7 @@ IF = _node("if", CONDITION)
         ),
         (
             [IF, A],
-            [_edge("trigger", "if"), _edge("if", "a", "false")],
+            [_edge("trigger", "if"), _edge("if", "a", "else")],
             ["edges", 1],
             "unknown branch",
         ),

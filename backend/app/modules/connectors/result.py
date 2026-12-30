@@ -13,7 +13,7 @@ class NodeResult:
     Most REActions return a plain `dict`: the registry wraps it on `out`. A
     REAction that chooses its branch (`logic.if`) returns a `NodeResult`.
     `branch=None` ends the path: no node after this one runs, and that is not a
-    failure (a false `logic.if`).
+    failure.
     """
 
     output: dict[str, Any]

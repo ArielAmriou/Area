@@ -1,7 +1,8 @@
-"""The condition node (`logic.if`): the next nodes run only if it is true.
+"""The condition node (`logic.if`): if / else.
 
-It has a single branch, `true`. A false condition ends the path. An "else"
-(`false` branch) may come later: declare it in the registry and return it here.
+It has two branches, `true` and `false`. The nodes on the branch taken run. A
+branch with no node ends the path, so an `if` with nothing on `false` works as
+"continue only if".
 """
 
 from typing import Any
@@ -53,11 +54,10 @@ def is_true(params: IfJson) -> bool:
 async def run_if(
     params: IfJson, user_id: int, previous_node: dict[str, Any] | None
 ) -> NodeResult:
-    """Pass the previous output on unchanged, on the `true` branch.
+    """Pass the previous output on unchanged, on the `true` or `false` branch.
 
     The next nodes can then still read the data of the node before the
-    condition. If the condition is false, the path ends (`branch=None`): that
-    is not a failure.
+    condition. A false condition is not a failure.
     """
-    branch = "true" if is_true(params) else None
+    branch = "true" if is_true(params) else "false"
     return NodeResult(dict(previous_node or {}), branch)

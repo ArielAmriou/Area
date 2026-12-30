@@ -50,10 +50,12 @@ def test_true_condition_passes_the_previous_output_on_its_true_branch(
         ("7", "is_even", ""),
     ],
 )
-def test_false_condition_ends_the_path(left: str, operator: str, right: str) -> None:
+def test_false_condition_passes_the_previous_output_on_its_false_branch(
+    left: str, operator: str, right: str
+) -> None:
     previous = {"subject": "Invoice"}
 
-    assert run_if(left, operator, right, previous) == NodeResult(previous, None)
+    assert run_if(left, operator, right, previous) == NodeResult(previous, "false")
 
 
 def test_placeholders_are_filled_before_the_comparison() -> None:
@@ -62,7 +64,9 @@ def test_placeholders_are_filled_before_the_comparison() -> None:
     assert (
         run_if("{{previous.subject}}", "contains", "invoice", previous).branch == "true"
     )
-    assert run_if("{{previous.subject}}", "contains", "school", previous).branch is None
+    assert (
+        run_if("{{previous.subject}}", "contains", "school", previous).branch == "false"
+    )
 
 
 def test_no_previous_node_gives_an_empty_output() -> None:
@@ -94,4 +98,4 @@ def test_right_is_optional() -> None:
     odd = asyncio.run(registry.run_reaction("logic.if", params, 1, {"minute": 37}))
     even = asyncio.run(registry.run_reaction("logic.if", params, 1, {"minute": 36}))
     assert odd == NodeResult({"minute": 37}, "true")
-    assert even == NodeResult({"minute": 36}, None)
+    assert even == NodeResult({"minute": 36}, "false")

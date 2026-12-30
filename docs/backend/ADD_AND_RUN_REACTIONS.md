@@ -34,8 +34,8 @@ async def run_send_alert(
 - Return what the next node can use, or `{}`. The registry puts it on the `out` branch.
 - A REAction that chooses where the workflow goes (like `logic.if`) declares its outputs with
   `branches=(...)` in its `Reaction(...)` entry and returns `NodeResult(output, branch)` to say
-  which one it took. Only the next nodes on that branch run. `NodeResult(output, None)` ends the
-  path (a false `logic.if`).
+  which one it took (`true` or `false` for `logic.if`). Only the next nodes on that branch run.
+  `NodeResult(output, None)` ends the path.
 - Use `httpx.AsyncClient` for outbound calls, never a blocking library.
 - Raise your own error (such as `DiscordError`) when the service fails. Use `from None` if
   the original error contains a secret, and never log secrets or personal data.
