@@ -50,10 +50,12 @@ def test_true_condition_passes_the_previous_output_on_its_true_branch(
         ("7", "is_even", ""),
     ],
 )
-def test_false_condition_ends_the_path(left: str, operator: str, right: str) -> None:
+def test_false_condition_passes_the_previous_output_on_its_false_branch(
+    left: str, operator: str, right: str
+) -> None:
     previous = {"subject": "Invoice"}
 
-    assert run_if(left, operator, right, previous) == NodeResult(previous, None)
+    assert run_if(left, operator, right, previous) == NodeResult(previous, "false")
 
 
 def test_placeholders_are_filled_before_the_comparison() -> None:
@@ -62,7 +64,9 @@ def test_placeholders_are_filled_before_the_comparison() -> None:
     assert (
         run_if("{{previous.subject}}", "contains", "invoice", previous).branch == "true"
     )
-    assert run_if("{{previous.subject}}", "contains", "school", previous).branch is None
+    assert (
+        run_if("{{previous.subject}}", "contains", "school", previous).branch == "false"
+    )
 
 
 def test_no_previous_node_gives_an_empty_output() -> None:
@@ -94,4 +98,59 @@ def test_right_is_optional() -> None:
     odd = asyncio.run(registry.run_reaction("logic.if", params, 1, {"minute": 37}))
     even = asyncio.run(registry.run_reaction("logic.if", params, 1, {"minute": 36}))
     assert odd == NodeResult({"minute": 37}, "true")
-    assert even == NodeResult({"minute": 36}, None)
+    assert even == NodeResult({"minute": 36}, "false")
+
+
+def run_else_ifs(
+    left: str, else_ifs: list[dict[str, str]], previous: dict[str, Any] | None = None
+) -> NodeResult:
+    params = {"left": left, "operator": "equals", "right": "a", "else_ifs": else_ifs}
+    return asyncio.run(registry.run_reaction("logic.if", params, 1, previous))
+
+
+ELSE_IFS = [
+    {"left": "{{previous.n}}", "operator": "equals", "right": "b"},
+    {"left": "{{previous.n}}", "operator": "equals", "right": "c"},
+]
+
+
+@pytest.mark.parametrize(
+    ("value", "branch"),
+    [("a", "true"), ("b", "else_if_1"), ("c", "else_if_2"), ("d", "false")],
+)
+def test_the_first_true_condition_gives_the_branch(value: str, branch: str) -> None:
+    previous = {"n": value}
+
+    result = run_else_ifs("{{previous.n}}", ELSE_IFS, previous)
+
+    assert result == NodeResult(previous, branch)
+
+
+def test_conditions_after_the_first_true_one_are_not_tested() -> None:
+    broken = [{"left": "abc", "operator": "greater_than", "right": "1"}]
+
+    assert run_else_ifs("a", broken).branch == "true"
+    with pytest.raises(ValueError, match="not a number"):
+        run_else_ifs("x", broken)
+
+
+def test_branches_follow_the_else_ifs() -> None:
+    params = {"left": "a", "operator": "equals", "else_ifs": ELSE_IFS}
+
+    assert registry.reaction_branches("logic.if", params) == (
+        "true",
+        "else_if_1",
+        "else_if_2",
+        "false",
+    )
+    assert registry.reaction_branches("logic.if", {**params, "else_ifs": []}) == (
+        "true",
+        "false",
+    )
+
+
+def test_too_many_else_ifs_are_refused() -> None:
+    params = {"left": "a", "operator": "equals", "else_ifs": [ELSE_IFS[0]] * 51}
+
+    with pytest.raises(ValueError):
+        registry.validate_reaction("logic.if", params)

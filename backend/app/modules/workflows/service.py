@@ -259,8 +259,8 @@ async def _run_tree(
     nodes above it in the tree, by ref (`{{nodes.<ref>.name}}`).
 
     The nodes hanging from the trigger get the event. After a node, only the
-    nodes on the branch it took run; a branch with no node, or no branch at all
-    (a false `logic.if`), ends that path. Sibling nodes run in parallel. A failing node
+    nodes on the branch it took run; a branch with no node, or no branch at all,
+    ends that path. Sibling nodes run in parallel. A failing node
     stops its own subtree only, since the nodes below depend on its output.
 
     Each node is saved in `history` when it starts and when it ends. Returns

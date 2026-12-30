@@ -35,17 +35,19 @@ def check_graph(
     nodes: Sequence[GraphNode],
     edges: Sequence[GraphEdge],
     validate: Callable[[str, dict], None],
-    branches_of: Callable[[str], tuple[str, ...]],
+    branches_of: Callable[[str, dict], tuple[str, ...]],
     references: Callable[[dict], set[str]],
 ) -> None:
     """Raise `InvalidGraphError` on the first wrong node or edge.
 
     - `validate(type, params)` checks a node against the registry and raises
       `ValueError` if it is unknown or its params are invalid.
-    - `branches_of(type)` gives the branches of a node type.
+    - `branches_of(type, params)` gives the branches of a node, called only
+      once `validate` has accepted it.
     - `references(params)` gives the refs named by `{{nodes.<ref>.name}}`.
     """
     types: dict[str, str] = {}
+    params: dict[str, dict] = {}
     for index, node in enumerate(nodes):
         if node.id == TRIGGER:
             raise InvalidGraphError("nodes", index, f"`{TRIGGER}` is reserved")
@@ -53,6 +55,7 @@ def check_graph(
             raise InvalidGraphError("nodes", index, f"duplicate id: {node.id}")
         _validate_node(index, node, validate)
         types[node.id] = node.type
+        params[node.id] = node.params
 
     children: dict[str, list[str]] = {}
     parent_of: dict[str, str] = {}
@@ -66,7 +69,7 @@ def check_graph(
         branches = (
             TRIGGER_BRANCHES
             if edge.source == TRIGGER
-            else branches_of(types[edge.source])
+            else branches_of(types[edge.source], params[edge.source])
         )
         if edge.branch not in branches:
             raise InvalidGraphError(

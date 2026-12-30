@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Description, FieldError, Input, Label, ListBox, Select, TextArea, TextField } from "@heroui/react";
+import Icon from "../ui/Icon";
+import { secondaryButton } from "../ui/styles";
 
 type Params = Record<string, unknown>;
 
@@ -12,6 +14,8 @@ type Schema = {
   maxLength?: number;
   minimum?: number;
   maximum?: number;
+  maxItems?: number;
+  items?: Schema;
   const?: unknown;
   enum?: unknown[];
   anyOf?: Schema[];
@@ -214,6 +218,65 @@ function SchemaField(props: FieldProps) {
   );
 }
 
+/** The schema of the items of a list of objects (the `else if` of a condition), or nothing. */
+function objectItems(schema: Schema, root: Schema): Schema | undefined {
+  if (schema.type !== "array" || !schema.items) return undefined;
+  const items = resolve(schema.items, root);
+  return items.properties ? items : undefined;
+}
+
+type ListFieldProps = Omit<FieldProps, "isRequired"> & { items: Schema; root: Schema };
+
+/** A list of objects: one group of fields per item, which can be removed, and a button to add one. */
+function ListField({ name, schema, items, root, value, onChange }: ListFieldProps) {
+  const list = Array.isArray(value) ? (value as Params[]) : [];
+  const label = schema.title ?? name;
+  // An empty list is removed, so the server uses its default.
+  const set = (next: Params[]) => onChange(next.length > 0 ? next : undefined);
+  const isFull = schema.maxItems !== undefined && list.length >= schema.maxItems;
+
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className={labelClass}>{label}</legend>
+      {schema.description && <p className={descriptionClass}>{schema.description}</p>}
+      {list.map((item, i) => (
+        // Items have no id of their own: their place is their identity, as on the server.
+        <div key={i} className="flex flex-col gap-4 rounded-[10px] border-2 border-edge p-4">
+          <div className="flex items-center justify-between">
+            <span className={labelClass}>
+              {label} {i + 1}
+            </span>
+            <button
+              aria-label={`Remove ${label.toLowerCase()} ${i + 1}`}
+              className="tip-end inline-grid size-12 place-items-center rounded-[10px] text-danger hover:bg-sunken"
+              data-tip="Remove"
+              type="button"
+              onClick={() => set(list.filter((_, j) => j !== i))}
+            >
+              <Icon name="trash" />
+            </button>
+          </div>
+          <Fields
+            params={item}
+            root={root}
+            schema={items}
+            onChange={(next) => set(list.map((old, j) => (j === i ? next : old)))}
+          />
+        </div>
+      ))}
+      <button
+        className={`${secondaryButton} flex items-center justify-center gap-2 px-6 disabled:opacity-50`}
+        disabled={isFull}
+        type="button"
+        onClick={() => set([...list, {}])}
+      >
+        <Icon name="plus" />
+        Add {label.toLowerCase()}
+      </button>
+    </fieldset>
+  );
+}
+
 type FieldsProps = {
   schema: Schema;
   root: Schema;
@@ -227,21 +290,39 @@ function Fields({ schema, root, params, hidden, onChange }: FieldsProps) {
   const properties = Object.entries(schema.properties ?? {}).filter(([name]) => name !== hidden);
   if (properties.length === 0) return <p className="text-sm text-muted">This step has no settings.</p>;
 
-  return properties.map(([name, property]) => (
-    <SchemaField
-      key={name}
-      isRequired={schema.required?.includes(name) ?? false}
-      name={name}
-      schema={nonNull(resolve(property, root))}
-      value={params[name]}
-      onChange={(value) => {
-        const next = { ...params };
-        if (value === undefined) delete next[name];
-        else next[name] = value;
-        onChange(next);
-      }}
-    />
-  ));
+  return properties.map(([name, property]) => {
+    const field = nonNull(resolve(property, root));
+    const onFieldChange = (value: unknown) => {
+      const next = { ...params };
+      if (value === undefined) delete next[name];
+      else next[name] = value;
+      onChange(next);
+    };
+    const items = objectItems(field, root);
+    if (items) {
+      return (
+        <ListField
+          key={name}
+          items={items}
+          name={name}
+          root={root}
+          schema={field}
+          value={params[name]}
+          onChange={onFieldChange}
+        />
+      );
+    }
+    return (
+      <SchemaField
+        key={name}
+        isRequired={schema.required?.includes(name) ?? false}
+        name={name}
+        schema={field}
+        value={params[name]}
+        onChange={onFieldChange}
+      />
+    );
+  });
 }
 
 /**

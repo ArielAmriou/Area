@@ -28,8 +28,10 @@ class CatalogItem(BaseModel):
     description: str
     params_schema: dict[str, Any]
     branches: list[str]
-    """The outputs the next steps can hang from (ADR-0015): `["out"]` for most,
-    `["true"]` for a condition. A trigger always has `["out"]`."""
+    """The outputs the next steps can hang from (ADR-0015): `["out"]` for most.
+    A trigger always has `["out"]`. A condition (`logic.if`) has
+    `["true", "false"]` with no `else_ifs`, and `else_if_1`, `else_if_2`... in
+    between, one per item of `else_ifs` (ADR-0016)."""
 
 
 def _catalog(entries: dict[str, Any]) -> list[CatalogItem]:

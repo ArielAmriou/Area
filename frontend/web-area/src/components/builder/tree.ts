@@ -49,13 +49,23 @@ export function deleteStep(tree: Tree, id: string): Tree {
 }
 
 /**
- * Replaces a step. If its new type has other branches (`branches`), the steps that hung from a
- * branch it no longer has move to its first one.
+ * Replaces a step. The steps hanging from a branch in `renames` move to its new name, or to the
+ * first branch for `null`. Then, if the step has other branches (`branches`), the steps that hung
+ * from a branch it no longer has move to its first one.
  */
-export function updateStep(tree: Tree, step: Step, branches: string[]): Tree {
-  const edges = tree.edges.map((edge) =>
-    edge.source === step.id && !branches.includes(edge.branch) ? { ...edge, branch: branches[0] ?? OUT } : edge,
-  );
+export function updateStep(
+  tree: Tree,
+  step: Step,
+  branches: string[],
+  renames: Map<string, string | null> = new Map(),
+): Tree {
+  const first = branches[0] ?? OUT;
+  const edges = tree.edges.map((edge) => {
+    if (edge.source !== step.id) return edge;
+    const renamed = renames.has(edge.branch) ? (renames.get(edge.branch) ?? first) : edge.branch;
+    const branch = branches.includes(renamed) ? renamed : first;
+    return branch === edge.branch ? edge : { ...edge, branch };
+  });
   return { steps: tree.steps.map((s) => (s.id === step.id ? step : s)), edges };
 }
 

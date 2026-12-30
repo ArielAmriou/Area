@@ -71,7 +71,7 @@ We choose **option 3**, because the database keeps the graph consistent and the 
 
 - The runner starts from the children of the trigger and walks the tree. Each node gets the output of its parent as `previous_node`.
 - Sibling branches run in parallel. A failing node stops its own subtree only.
-- `logic.if` no longer raises `StopWorkflow`: it leaves from `true`, or ends the path when false, so "continue only if" works as before. An "else" (`false` branch) is left for later: it only needs the branch declared on `logic.if`, with no change to the data model or the runner.
+- `logic.if` no longer raises `StopWorkflow`: it leaves from `true`, or ends the path when false, so "continue only if" works as before. An "else" (`false` branch) is left for later: it only needs the branch declared on `logic.if`, with no change to the data model or the runner. *Update:* done, `logic.if` now has `("true", "false")`, and else-if branches in between ([ADR-0016](0016-let-a-condition-have-else-if-branches.md)).
 
 ### Data between nodes
 

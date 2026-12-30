@@ -14,6 +14,7 @@ import {
 import { serviceLook } from "../../api/services";
 import BuilderCanvas, { type CanvasStep } from "../../components/builder/BuilderCanvas";
 import StepPanel, { type Step } from "../../components/builder/StepPanel";
+import { branchRenames, stepBranches } from "../../components/builder/condition";
 import {
   OUT,
   TRIGGER,
@@ -60,7 +61,8 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
   const order = stepOrder(edges);
   const numbers = new Map(order.map((id, i) => [id, i + 2]));
   const numberOf = (id: string) => numbers.get(id) ?? 0;
-  const branchesOf = (type: string) => catalog.reactions.find((item) => item.key === type)?.branches ?? [OUT];
+  const branchesOf = (step: Step) =>
+    stepBranches(step, catalog.reactions.find((item) => item.key === step.type)?.branches ?? [OUT]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [isPending, setPending] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -180,7 +182,7 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
       tile: item ? serviceLook(item.service).tile : undefined,
       error: error?.stepId === step.id ? "Check this step" : undefined,
       // A trigger has a single output; an empty step too, until its type is chosen.
-      branches: step.id === TRIGGER_ID || !item ? [OUT] : (item.branches ?? [OUT]),
+      branches: step.id === TRIGGER_ID || !item ? [OUT] : stepBranches(step, item.branches ?? [OUT]),
     };
   };
   const canvasSteps = steps.map((step) => toCanvas(step, catalog.reactions, "Choose an action"));
@@ -342,7 +344,7 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
               number={numberOf(steps[selectedIndex].id)}
               step={steps[selectedIndex]}
               onChange={(step) => {
-                setTree(updateStep(tree, step, branchesOf(step.type)));
+                setTree(updateStep(tree, step, branchesOf(step), branchRenames(steps[selectedIndex], step)));
                 clearError(step.id);
               }}
               onClose={() => setSelectedId(null)}
