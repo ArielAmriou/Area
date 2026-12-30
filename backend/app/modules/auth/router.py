@@ -135,7 +135,7 @@ def logout(response: Response) -> None:
     clear_access_token_cookie(response)
 
 
-# --- Sign in with Google (OIDC, ADR-0015) ---
+# --- Sign in with Google (OIDC, ADR-0016) ---
 
 
 def _web_login_error(code: str) -> RedirectResponse:

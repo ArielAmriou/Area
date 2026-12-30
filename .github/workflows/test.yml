@@ -4,7 +4,24 @@ on:
   workflow_call:
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.changes.outputs.backend }}
+      web: ${{ steps.changes.outputs.web }}
+      mobile: ${{ steps.changes.outputs.mobile }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Detect changed parts
+        id: changes
+        uses: ./.github/actions/changes
+
   backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -18,10 +35,31 @@ jobs:
           python-version: '3.14'
       - name: Install dependencies
         run: uv sync --locked
-      - name: Pytest
-        run: uv run pytest
+      - name: Pytest (with coverage)
+        run: uv run pytest -ra --cov --cov-report=term-missing --junitxml=pytest.xml
+      - name: Report
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "### Backend tests"
+            echo
+            python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("pytest.xml").getroot()
+          s = root if root.tag == "testsuite" else root.find("testsuite")
+          total, fail, err, skip = (int(s.get(k, 0)) for k in ("tests", "failures", "errors", "skipped"))
+          print(f"✅ {total - fail - err - skip} passed · ❌ {fail + err} failed · ⏭️ {skip} skipped · ⏱️ {float(s.get('time', 0)):.1f}s")
+          PY
+            echo
+            echo "### Backend coverage"
+            echo
+            uv run coverage report --format=markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Backend coverage::$(uv run coverage report --format=total)% lines and branches"
 
   migrations:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -66,6 +104,8 @@ jobs:
         run: uv run alembic downgrade base
 
   web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -77,10 +117,15 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Vitest
-        run: bun run test
+      - name: Vitest (with coverage)
+        run: bun run test --coverage
+      - name: Coverage report
+        if: ${{ !cancelled() && hashFiles('frontend/web-area/coverage/coverage-summary.json') != '' }}
+        run: bun ../../.github/scripts/coverage-summary.mjs Web coverage/coverage-summary.json
 
   mobile:
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -92,5 +137,8 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Jest
-        run: bun run test
+      - name: Jest (with coverage)
+        run: bun run test --ci --coverage --coverageReporters=text --coverageReporters=json-summary
+      - name: Coverage report
+        if: ${{ !cancelled() && hashFiles('frontend/mobile-area/coverage/coverage-summary.json') != '' }}
+        run: bun ../../.github/scripts/coverage-summary.mjs Mobile coverage/coverage-summary.json

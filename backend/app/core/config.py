@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     discord_webhook_url: str = ""
     telegram_bot_token: str = ""
 
-    # Sign in with Google (OIDC, ADR-0015). Empty client id: the feature is off.
+    # Sign in with Google (OIDC, ADR-0016). Empty client id: the feature is off.
     google_client_id: str = ""
     google_client_secret: str = ""
     # Must be listed, exactly, in the Google OAuth client's authorized redirect URIs.

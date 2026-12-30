@@ -5,7 +5,7 @@
 # google.py
 #
 
-"""Sign in with Google: the OpenID Connect authorization code flow (ADR-0015).
+"""Sign in with Google: the OpenID Connect authorization code flow (ADR-0016).
 
 Docs: https://developers.google.com/identity/openid-connect/openid-connect
 Endpoints come from https://accounts.google.com/.well-known/openid-configuration

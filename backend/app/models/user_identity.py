@@ -14,7 +14,7 @@ from app.core.database import Base
 
 
 class UserIdentity(Base):
-    """An external account (OIDC) linked to a local user (ADR-0015).
+    """An external account (OIDC) linked to a local user (ADR-0016).
 
     The external account is identified by its provider and its `subject`: the
     `sub` claim of the ID token, which the provider never changes nor reuses.

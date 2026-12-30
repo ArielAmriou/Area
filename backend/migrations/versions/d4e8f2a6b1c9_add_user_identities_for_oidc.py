@@ -1,7 +1,7 @@
 """add user_identities for OIDC sign-in, and allow users without a password
 
 Revision ID: d4e8f2a6b1c9
-Revises: c3d7a9e1f4b2
+Revises: e2b7c4f9a1d3
 Create Date: 2026-12-26 12:00:00.000000
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "d4e8f2a6b1c9"
-down_revision: str | Sequence[str] | None = "c3d7a9e1f4b2"
+down_revision: str | Sequence[str] | None = "e2b7c4f9a1d3"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

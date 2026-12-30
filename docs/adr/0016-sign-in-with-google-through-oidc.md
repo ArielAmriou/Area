@@ -1,4 +1,4 @@
-# ADR-0015: Sign in with Google through OpenID Connect, next to email and password
+# ADR-0016: Sign in with Google through OpenID Connect, next to email and password
 
 - **Status:** Proposed
 - **Date:** 2026-12-26
