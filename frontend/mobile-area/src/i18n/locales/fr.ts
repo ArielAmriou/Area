@@ -1,0 +1,80 @@
+// French texts of the mobile app. Typed as `Translation`: a key missing or added here is a type error.
+import type { Translation } from "./en";
+
+const fr: Translation = {
+  language: {
+    code: "fr",
+  },
+  common: {
+    tryAgain: "Réessayer",
+    loading: "Chargement",
+    somethingWrong: "Un problème est survenu. Réessayez.",
+  },
+  date: {
+    long: "{{day}} {{month}} {{year}}",
+    month0: "janvier",
+    month1: "février",
+    month2: "mars",
+    month3: "avril",
+    month4: "mai",
+    month5: "juin",
+    month6: "juillet",
+    month7: "août",
+    month8: "septembre",
+    month9: "octobre",
+    month10: "novembre",
+    month11: "décembre",
+  },
+  tabs: {
+    automations: "Automatisations",
+    account: "Compte",
+  },
+  field: {
+    show: "Afficher",
+    hide: "Masquer",
+  },
+  login: {
+    title: "Connexion",
+    server: "Serveur",
+    edit: "Modifier",
+    done: "OK",
+    google: "Continuer avec Google",
+    or: "ou",
+    email: "E-mail",
+    password: "Mot de passe",
+    forgot: "Oublié ?",
+    enterBoth: "Saisissez votre e-mail et votre mot de passe.",
+    wrongCredentials: "E-mail ou mot de passe incorrect.",
+    cantReach: "Impossible de joindre le serveur. Vérifiez son adresse et réessayez.",
+    loggingIn: "Connexion…",
+    logIn: "Se connecter",
+    noAccount: "Pas de compte ?",
+    createAccount: "Créer un compte",
+  },
+  workflows: {
+    title: "Mes automatisations",
+    loadError: "Impossible de charger vos automatisations. Vérifiez votre connexion et réessayez.",
+    empty: "Aucune automatisation pour l'instant.",
+    useWeb: "Pour créer ou modifier une automatisation, utilisez la version web.",
+    on: "Activée",
+    off: "Désactivée",
+    updated: " · modifiée {{when}}",
+    turnedOn: "« {{name}} » est activée.",
+    turnedOff: "« {{name}} » est désactivée.",
+    cantTurnOn: "Impossible d'activer « {{name}} ». Réessayez.",
+    cantTurnOff: "Impossible de désactiver « {{name}} ». Réessayez.",
+    undo: "Annuler",
+  },
+  profile: {
+    title: "Compte",
+    memberSince: "Membre depuis le",
+    role: "Rôle",
+    admin: "Administrateur",
+    member: "Membre",
+    server: "Serveur",
+    loadError: "Impossible de charger votre compte. Réessayez.",
+    logOut: "Se déconnecter",
+  },
+};
+
+export default fr;
