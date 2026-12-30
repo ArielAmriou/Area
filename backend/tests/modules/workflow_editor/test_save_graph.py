@@ -107,6 +107,30 @@ def test_saves_a_condition_with_an_else(client: TestClient, db: Session) -> None
     ]
 
 
+def test_saves_a_condition_with_else_ifs(client: TestClient, db: Session) -> None:
+    url, headers = _setup(client, db)
+    condition = {**CONDITION["params"], "else_ifs": [CONDITION["params"]] * 2}
+    body = {
+        "nodes": [
+            _node("check", {"type": "logic.if", "params": condition}),
+            _node("first", _discord("first")),
+            _node("second", _discord("second")),
+            _node("none", _discord("none")),
+        ],
+        "edges": [
+            _edge("trigger", "check"),
+            _edge("check", "first", "else_if_1"),
+            _edge("check", "second", "else_if_2"),
+            _edge("check", "none", "false"),
+        ],
+    }
+
+    response = client.put(url, json={"name": "w", **body}, headers=headers)
+
+    assert response.status_code == 200, response.text
+    assert graph(response.json()) == body
+
+
 def test_several_nodes_can_hang_from_the_same_branch(
     client: TestClient, db: Session
 ) -> None:
@@ -155,6 +179,10 @@ def test_refs_are_kept_across_saves(client: TestClient, db: Session) -> None:
 A = _node("a", _discord("a"))
 B = _node("b", _discord("b"))
 IF = _node("if", CONDITION)
+ELSE_IF = {
+    "type": "logic.if",
+    "params": {**CONDITION["params"], "else_ifs": [CONDITION["params"]]},
+}
 
 
 @pytest.mark.parametrize(
@@ -180,6 +208,18 @@ IF = _node("if", CONDITION)
         (
             [IF, A],
             [_edge("trigger", "if"), _edge("if", "a", "else")],
+            ["edges", 1],
+            "unknown branch",
+        ),
+        (
+            [IF, A],
+            [_edge("trigger", "if"), _edge("if", "a", "else_if_1")],
+            ["edges", 1],
+            "unknown branch",
+        ),
+        (
+            [_node("if", ELSE_IF), A],
+            [_edge("trigger", "if"), _edge("if", "a", "else_if_2")],
             ["edges", 1],
             "unknown branch",
         ),

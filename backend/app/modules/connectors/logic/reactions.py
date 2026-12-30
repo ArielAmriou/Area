@@ -1,6 +1,7 @@
-"""The condition node (`logic.if`): if / else.
+"""The condition node (`logic.if`): if / else if / else.
 
-It has two branches, `true` and `false`. The nodes on the branch taken run. A
+Its branches are `true` (the `if`), `else_if_1`, `else_if_2`... (one per
+`else if`) and `false` (the `else`). The nodes on the branch taken run. A
 branch with no node ends the path, so an `if` with nothing on `false` works as
 "continue only if".
 """
@@ -8,7 +9,7 @@ branch with no node ends the path, so an `if` with nothing on `false` works as
 from typing import Any
 
 from ..result import NodeResult
-from .schemas import IfJson, Operator
+from .schemas import Condition, IfJson, Operator, else_if_branches
 
 
 def _number(text: str) -> float:
@@ -25,7 +26,7 @@ def _whole_number(text: str) -> int:
         raise ValueError(f"not a whole number: {text}") from None
 
 
-def is_true(params: IfJson) -> bool:
+def is_true(params: Condition) -> bool:
     """Compare `left` and `right` as texts, or as numbers for greater/less than.
     `is_odd` and `is_even` test `left` alone, as a whole number.
 
@@ -54,10 +55,17 @@ def is_true(params: IfJson) -> bool:
 async def run_if(
     params: IfJson, user_id: int, previous_node: dict[str, Any] | None
 ) -> NodeResult:
-    """Pass the previous output on unchanged, on the `true` or `false` branch.
+    """Pass the previous output on unchanged, on the branch of the first true
+    condition: `true`, `else_if_<n>`, or `false` if none is true.
 
     The next nodes can then still read the data of the node before the
-    condition. A false condition is not a failure.
+    condition. A false condition is not a failure. The conditions after the
+    first true one are not tested: an error in them does not count.
     """
-    branch = "true" if is_true(params) else "false"
+    branch = "false"
+    names = ["true", *else_if_branches(len(params.else_ifs))]
+    for name, condition in zip(names, [params, *params.else_ifs], strict=True):
+        if is_true(condition):
+            branch = name
+            break
     return NodeResult(dict(previous_node or {}), branch)

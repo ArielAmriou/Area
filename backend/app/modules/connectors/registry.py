@@ -22,8 +22,9 @@ Every REAction function has the same shape:
 
 It returns its output, a `dict`, or a `NodeResult` (output + branch) when it
 chooses its branch. A REAction declares its `branches`: the outputs the next
-nodes can hang from (ADR-0015). Most have one, `out`; `logic.if` has `true`
-and `false`.
+nodes can hang from (ADR-0015). Most have one, `out`. Those of `logic.if`
+depend on its params: `true`, one `else_if_<n>` per `else if`, then `false`
+(ADR-0016).
 """
 
 import datetime as dt
@@ -37,7 +38,7 @@ from app.models.edge import DEFAULT_BRANCH
 
 from .discord import DiscordJson, run_post_message
 from .link_previous_to_next import fill_params
-from .logic import IfJson, run_if
+from .logic import IfJson, if_branches, run_if
 from .result import NodeResult
 from .telegram import TelegramJson, run_send_message
 from .timer import EveryJson, OnceJson, check_timer, next_every, next_once
@@ -151,7 +152,16 @@ class Reaction:
     model: type[BaseModel]
     run: ReactionFunction
     branches: tuple[str, ...] = (DEFAULT_BRANCH,)
-    """The outputs the next nodes can hang from."""
+    """The outputs the next nodes can hang from, the same for every node of
+    this type. Shown in the catalogue."""
+    branches_for: Callable[[Any], tuple[str, ...]] | None = None
+    """For a REAction whose branches depend on its params (`logic.if`): the
+    branches of a node, from its validated params. `branches` then gives
+    those of the default params."""
+
+    def branches_of(self, params: BaseModel) -> tuple[str, ...]:
+        """The branches of a node of this type with these validated params."""
+        return self.branches_for(params) if self.branches_for else self.branches
 
 
 REACTIONS: dict[str, Reaction] = {
@@ -174,11 +184,14 @@ REACTIONS: dict[str, Reaction] = {
         name="If / else",
         description=(
             "Compare two values. The steps under 'true' run if the condition is "
-            "true, the steps under 'false' run if it is false."
+            "true. Otherwise each 'else if' is tested in order, and the steps "
+            "under the first true one run. If none is true, the steps under "
+            "'false' run."
         ),
         model=IfJson,
         run=run_if,
         branches=("true", "false"),
+        branches_for=if_branches,
     ),
 }
 
@@ -197,11 +210,15 @@ def validate_reaction(key: str, params: dict[str, Any]) -> None:
     REACTIONS[key].model.model_validate(params)
 
 
-def reaction_branches(key: str) -> tuple[str, ...]:
-    """The branches of the REAction `key`. Raises `ValueError` if it is unknown."""
+def reaction_branches(key: str, params: dict[str, Any]) -> tuple[str, ...]:
+    """The branches of a node of the REAction `key` with these params.
+
+    Raises `ValueError` if the key is unknown or if `params` are invalid.
+    """
     if key not in REACTIONS:
         raise ValueError(f"unknown reaction: {key}")
-    return REACTIONS[key].branches
+    reaction = REACTIONS[key]
+    return reaction.branches_of(reaction.model.model_validate(params))
 
 
 async def run_reaction(
@@ -238,6 +255,8 @@ async def run_reaction(
     result = await reaction.run(validated, user_id, previous_node)
     if not isinstance(result, NodeResult):
         result = NodeResult(result)
-    if result.branch is not None and result.branch not in reaction.branches:
+    if result.branch is not None and result.branch not in reaction.branches_of(
+        validated
+    ):
         raise ValueError(f"{key} took an undeclared branch: {result.branch}")
     return result
