@@ -137,8 +137,11 @@ jobs:
         uses: oven-sh/setup-bun@v2
       - name: Install dependencies
         run: bun install --frozen-lockfile
-      - name: Jest
-        run: bun run test
+      - name: Jest (with coverage)
+        run: bun run test --ci --coverage --coverageReporters=text --coverageReporters=json-summary
+      - name: Coverage report
+        if: ${{ !cancelled() && hashFiles('frontend/mobile-area/coverage/coverage-summary.json') != '' }}
+        run: bun ../../.github/scripts/coverage-summary.mjs Mobile coverage/coverage-summary.json
 
   # Accessibility score of the public web pages: rule in frontend/web-area/lighthouserc.json.
   lighthouse:
@@ -164,8 +167,3 @@ jobs:
           name: lighthouse-report
           path: frontend/web-area/lighthouse-report
           if-no-files-found: ignore
-      - name: Jest (with coverage)
-        run: bun run test --ci --coverage --coverageReporters=text --coverageReporters=json-summary
-      - name: Coverage report
-        if: ${{ !cancelled() && hashFiles('frontend/mobile-area/coverage/coverage-summary.json') != '' }}
-        run: bun ../../.github/scripts/coverage-summary.mjs Mobile coverage/coverage-summary.json
