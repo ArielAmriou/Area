@@ -10,6 +10,7 @@ import {
 } from "@xyflow/react";
 import { Tile, type FlowStep } from "../automations/ServiceFlow";
 import Icon from "../ui/Icon";
+import { elseIfNumber } from "./condition";
 import { OUT, TRIGGER, childrenOf, type TreeEdge } from "./tree";
 
 // Fixed sizes, so the tree can be laid out without waiting for React Flow to measure it.
@@ -138,7 +139,9 @@ function useWidth() {
 function branchLabel(branch: string): string | undefined {
   if (branch === OUT) return undefined;
   if (branch === "true") return "If true";
-  if (branch === "false") return "If false";
+  if (branch === "false") return "Else";
+  const elseIf = elseIfNumber(branch);
+  if (elseIf !== undefined) return `Else if ${elseIf}`;
   return branch;
 }
 
