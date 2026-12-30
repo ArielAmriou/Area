@@ -107,5 +107,6 @@ Only the ID token is used: no Google access or refresh token is stored. Acting o
 
 - Google: [OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), [discovery document](https://accounts.google.com/.well-known/openid-configuration)
 - [OpenID Connect Core 1.0, 3.1.3.7 (ID token validation)](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation), [RFC 7636 (PKCE)](https://www.rfc-editor.org/rfc/rfc7636)
+- Documentation: [How external identities are linked to local users](../backend/IDENTITY_LINKING.md)
 - Code: `backend/app/modules/auth/google.py`, `router.py`, `repository.py`, `backend/app/models/user_identity.py`
 - Related: [ADR-0001](0001-use-python-fastapi-backend-stack.md), [ADR-0002](0002-use-postgresql-persistence-stack.md), [ADR-0013](0013-use-caddy-reverse-proxy-for-https.md)
