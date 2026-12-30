@@ -1,23 +1,32 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { API_URL, client } from '../../api/client'
 
 function App() {
-  const [backend, setBackend] = useState('checking...')
+  const { t } = useTranslation()
+  // undefined while checking, null when unreachable.
+  const [health, setHealth] = useState<{ status: string; database: string } | null | undefined>(undefined)
 
   useEffect(() => {
     client
       .GET('/health')
-      .then(({ data }) =>
-        setBackend(data ? `${data.status} (database: ${data.database})` : 'unreachable'),
-      )
-      .catch(() => setBackend('unreachable'))
+      .then(({ data }) => setHealth(data ? { status: data.status, database: data.database } : null))
+      .catch(() => setHealth(null))
   }, [])
 
   return (
     <>
       <h1>AREA</h1>
       <p>
-        Backend ({API_URL}): {backend}
+        {t('status.backend', {
+          url: API_URL,
+          state:
+            health === undefined
+              ? t('status.checking')
+              : health === null
+                ? t('status.unreachable')
+                : t('status.healthy', health),
+        })}
       </p>
     </>
   )

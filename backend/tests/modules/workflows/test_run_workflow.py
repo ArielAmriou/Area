@@ -4,11 +4,12 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.edge import Edge
 from app.models.node import Node
-from app.models.workflow import Workflow
+from app.models.workflow import RunTrigger, Workflow, WorkflowArchive
 from app.modules.connectors import NodeResult
 from app.modules.workflows import service as workflows_service
 
@@ -68,6 +69,19 @@ def test_runs_the_reactions_with_a_manual_event(
     assert first_previous["trigger"] == "manual"
     assert "fired_at" in first_previous
     assert calls[1][1] == {"from": "first"}
+
+
+def test_the_run_is_recorded_as_manual(
+    client: TestClient, db: Session, calls: list[tuple[str, Any]]
+) -> None:
+    user_id, headers = _user(client, "alice@example.com")
+    workflow_id = _create(db, user_id, "first")
+
+    client.post(f"/workflows/{workflow_id}/run", headers=headers)
+
+    [run] = db.scalars(select(WorkflowArchive)).all()
+    assert run.trigger == RunTrigger.MANUAL
+    assert run.event["trigger"] == "manual"
 
 
 def test_runs_a_workflow_that_is_turned_off(

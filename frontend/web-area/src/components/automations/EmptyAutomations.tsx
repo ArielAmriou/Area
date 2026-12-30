@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink } from "react-router";
 import type { Idea } from "../../api/automations";
 import Icon from "../ui/Icon";
@@ -17,6 +18,7 @@ function DashedTile() {
 
 /** Home page of an account with no automation yet: an invitation to create one, and ideas. */
 function EmptyAutomations({ ideas }: { ideas: Idea[] }) {
+  const { t } = useTranslation();
   return (
     <>
       <section
@@ -32,19 +34,19 @@ function EmptyAutomations({ ideas }: { ideas: Idea[] }) {
         </div>
         <div className="flex grow basis-90 flex-col gap-1">
           <h2 className="text-xl font-bold tracking-tight" id="empty-title">
-            No automations yet
+            {t("empty.title")}
           </h2>
-          <p className="text-muted">Choose what starts it, then what it should do.</p>
+          <p className="text-muted">{t("empty.text")}</p>
         </div>
         <RouterLink className={primaryButton} to="/automations/new">
           <Icon small name="plus" />
-          New automation
+          {t("home.newAutomation")}
         </RouterLink>
       </section>
 
       <section aria-labelledby="ideas-title" className="flex flex-col gap-4">
         <h2 className="text-sm font-semibold text-muted" id="ideas-title">
-          Ideas to get started
+          {t("empty.ideasTitle")}
         </h2>
         <ul className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4">
           {ideas.map((idea) => (
@@ -53,9 +55,9 @@ function EmptyAutomations({ ideas }: { ideas: Idea[] }) {
               <div className="flex items-end justify-between gap-4">
                 <h3 className="font-semibold">{idea.title}</h3>
                 <RouterLink
-                  aria-label={`Use the idea: ${idea.title}`}
+                  aria-label={t("empty.useIdea", { title: idea.title })}
                   className="tip-end grid size-12 shrink-0 place-items-center rounded-[10px] border-2 border-edge bg-surface text-foreground hover:bg-sunken"
-                  data-tip="Use this idea"
+                  data-tip={t("empty.useIdeaTip")}
                   to="/automations/new"
                 >
                   <Icon name="arrowRight" />
