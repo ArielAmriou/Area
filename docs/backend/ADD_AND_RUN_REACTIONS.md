@@ -36,6 +36,8 @@ async def run_send_alert(
   `branches=(...)` in its `Reaction(...)` entry and returns `NodeResult(output, branch)` to say
   which one it took (`true` or `false` for `logic.if`). Only the next nodes on that branch run.
   `NodeResult(output, None)` ends the path.
+- If its outputs depend on its params (like the `else_if_<n>` of `logic.if`), also give
+  `branches_for=`: a function from the validated params to the branches (ADR-0016).
 - Use `httpx.AsyncClient` for outbound calls, never a blocking library.
 - Raise your own error (such as `DiscordError`) when the service fails. Use `from None` if
   the original error contains a secret, and never log secrets or personal data.
