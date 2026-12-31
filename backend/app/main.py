@@ -30,7 +30,9 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Run the hook workers and scheduler for as long as the API runs.
 
     Workers start first and stop last, so no queued check is left without one.
+    Before them, the runs a stopped server left `running` are marked `dead`.
     """
+    workflows.mark_interrupted_runs()
     workers = Workers()
     workers.start()
     scheduler = create_scheduler()

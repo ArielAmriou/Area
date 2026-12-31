@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.models.edge import Edge
 from app.models.hook import Hook
 from app.models.node import Node
-from app.models.workflow import Workflow, WorkflowArchive
+from app.models.workflow import Workflow, WorkflowArchive, WorkflowRunStep
 
 from ...helpers import auth_header, chain, login, register
 
@@ -47,7 +47,10 @@ def test_deletes_the_workflow_with_its_content(client: TestClient, db: Session) 
     user_id, headers = _user(client, "alice@example.com")
     workflow_id = _create(db, user_id)
     _save(client, headers, workflow_id)
-    db.add(WorkflowArchive(workflow_id=workflow_id))
+    run = WorkflowArchive(workflow_id=workflow_id)
+    db.add(run)
+    db.flush()
+    db.add(WorkflowRunStep(run_id=run.id, node_ref="n0", type="discord.post_message"))
     db.commit()
 
     response = client.delete(f"/workflows/{workflow_id}", headers=headers)
@@ -56,7 +59,7 @@ def test_deletes_the_workflow_with_its_content(client: TestClient, db: Session) 
     assert response.content == b""
     assert client.get(f"/workflows/{workflow_id}", headers=headers).status_code == 404
     assert client.get("/workflows/", headers=headers).json() == []
-    for model in (Node, Edge, Hook, WorkflowArchive):
+    for model in (Node, Edge, Hook, WorkflowArchive, WorkflowRunStep):
         assert db.scalars(select(model)).all() == []
 
 

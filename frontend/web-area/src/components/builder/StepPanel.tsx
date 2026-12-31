@@ -1,4 +1,5 @@
 import { Label, ListBox, Select } from "@heroui/react";
+import { Trans, useTranslation } from "react-i18next";
 import type { CatalogItem } from "../../api/automations";
 import { serviceLook } from "../../api/services";
 import { Tile } from "../automations/ServiceFlow";
@@ -13,16 +14,18 @@ const code = "rounded-[4px] bg-surface px-1 font-mono text-[13px] text-foregroun
 
 const panelClass = `${surface} flex flex-col gap-6 p-6 max-sm:p-4`;
 
-type PanelHeaderProps = { kind: string; number: number; title: string; item?: CatalogItem; onClose: () => void };
+type PanelHeaderProps = { kind: "When" | "Then"; number: number; title: string; item?: CatalogItem; onClose: () => void };
 
 function PanelHeader({ kind, number, title, item, onClose }: PanelHeaderProps) {
+  const { t } = useTranslation();
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="flex items-center gap-2">
         {item && <Tile step={serviceLook(item.service).tile} />}
         <div className="flex flex-col">
           <span className="text-[13px] leading-4.5 font-semibold text-muted">
-            <b className="font-bold text-foreground">{kind}</b> · step {number}
+            <b className="font-bold text-foreground">{kind === "When" ? t("step.when") : t("step.then")}</b> ·{" "}
+            {t("step.number", { number })}
           </span>
           <h2 className="text-[17px] leading-6 font-semibold tracking-tight" id="panel-title">
             {title}
@@ -30,9 +33,9 @@ function PanelHeader({ kind, number, title, item, onClose }: PanelHeaderProps) {
         </div>
       </div>
       <button
-        aria-label="Close the settings"
+        aria-label={t("step.close")}
         className="tip-end inline-grid size-12 shrink-0 place-items-center rounded-[10px] hover:bg-sunken"
-        data-tip="Close"
+        data-tip={t("step.closeTip")}
         type="button"
         onClick={onClose}
       >
@@ -56,25 +59,24 @@ type StepPanelProps = {
   onClose: () => void;
 };
 
-const texts = {
-  When: {
-    empty: "Choose what starts it",
-    choice: "What starts the automation",
-    footer: "Without it, the automation never runs.",
-    delete: "Remove the trigger",
-  },
-  Then: {
-    empty: "Choose an action",
-    choice: "What the step does",
-    footer: "The steps below it run after it.",
-    delete: "Delete the step",
-  },
-};
-
 /** Settings of a step (the trigger or a REAction): what it does, then its parameters. */
 function StepPanel({ step, kind, number, items, error, onChange, onDelete, onClose }: StepPanelProps) {
+  const { t } = useTranslation();
   const item = items.find((candidate) => candidate.key === step.type);
-  const text = texts[kind];
+  const text =
+    kind === "When"
+      ? {
+          empty: t("editor.chooseTrigger"),
+          choice: t("step.whenChoice"),
+          footer: t("step.whenFooter"),
+          delete: t("step.whenDelete"),
+        }
+      : {
+          empty: t("editor.chooseAction"),
+          choice: t("step.thenChoice"),
+          footer: t("step.thenFooter"),
+          delete: t("step.thenDelete"),
+        };
 
   return (
     <aside aria-labelledby="panel-title" className={panelClass}>
@@ -90,7 +92,7 @@ function StepPanel({ step, kind, number, items, error, onChange, onDelete, onClo
       <Select
         fullWidth
         className="gap-2"
-        placeholder="Choose…"
+        placeholder={t("common.choose")}
         value={step.type || null}
         onChange={(key) => onChange({ ...step, type: String(key ?? ""), params: {} })}
       >
@@ -118,11 +120,17 @@ function StepPanel({ step, kind, number, items, error, onChange, onDelete, onClo
             <div className="flex items-start gap-2 rounded-[10px] bg-sunken p-3 text-sm text-muted">
               <Icon small name="info" />
               <p>
-                To use what the step just above gives, write <code className={code}>{"{{previous.name}}"}</code> in a
-                field, with the name of one of its values, or <code className={code}>{"{{previous_node}}"}</code> for
-                all of them. After a timer: <code className={code}>{"{{previous.date}}"}</code>. What started the
-                automation: <code className={code}>{"{{trigger.name}}"}</code>. Steps below this one can use what it
-                gives with <code className={code}>{`{{nodes.${step.id}.name}}`}</code>.
+                {/* The placeholders are the children of the tags, so i18next never reads their braces. */}
+                <Trans
+                  components={{
+                    previous: <code className={code}>{"{{previous.name}}"}</code>,
+                    previousNode: <code className={code}>{"{{previous_node}}"}</code>,
+                    date: <code className={code}>{"{{previous.date}}"}</code>,
+                    trigger: <code className={code}>{"{{trigger.name}}"}</code>,
+                    nodes: <code className={code}>{`{{nodes.${step.id}.name}}`}</code>,
+                  }}
+                  i18nKey="step.hint"
+                />
               </p>
             </div>
           )}
@@ -141,7 +149,7 @@ function StepPanel({ step, kind, number, items, error, onChange, onDelete, onClo
         {/* An empty trigger has nothing to remove. */}
         {(kind === "Then" || item) && (
           <button
-            aria-label={kind === "When" ? text.delete : `Delete step ${number}`}
+            aria-label={kind === "When" ? text.delete : t("step.deleteNumber", { number })}
             className="tip-end inline-grid size-12 place-items-center rounded-[10px] text-danger hover:bg-sunken"
             data-tip={text.delete}
             type="button"

@@ -4,6 +4,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from app.models.edge import DEFAULT_BRANCH
+from app.models.workflow import RunTrigger, StepStatus, WorkflowStatus
 
 MAX_NODES = 50
 """Most REAction nodes in one workflow."""
@@ -74,3 +75,56 @@ class WorkflowPatch(BaseModel):
 class WorkflowDetail(WorkflowRead):
     nodes: list[GraphNode]
     edges: list[GraphEdge]
+
+
+class RunRead(BaseModel):
+    """One run of a workflow, as the history lists it.
+
+    `status`: `running` while it goes, then `success`, `failed` (a node failed)
+    or `dead` (the server stopped during the run). `trigger`: `hook` (an event
+    of the action) or `manual` (`POST /workflows/{id}/run`). `end_at` is null
+    while the run goes.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    workflow_id: int
+    status: WorkflowStatus
+    trigger: RunTrigger
+    start_at: datetime
+    end_at: datetime | None
+
+
+class StepRead(BaseModel):
+    """How one node went in a run.
+
+    `node_ref` and `type` are those of the node when it ran: the workflow may
+    have changed since. `status`: `running`, `success`, `failed` (see `error`)
+    or `skipped` (it did not run: a branch above was not taken, or a node above
+    failed; `start_at` is then null). `branch`: the output the node took (`out`,
+    `true`...), null if it failed or ended its path. `output`: what the node
+    returned; `{"truncated": true, "size": <bytes>}` if it was too large.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    node_ref: str
+    type: str
+    status: StepStatus
+    branch: str | None
+    output: dict[str, Any] | None
+    error: str | None
+    start_at: datetime | None
+    end_at: datetime | None
+
+
+class RunDetail(RunRead):
+    """A run with the event it got and its steps, in the order the nodes started.
+
+    The skipped steps come last.
+    """
+
+    event: dict[str, Any]
+    steps: list[StepRead]

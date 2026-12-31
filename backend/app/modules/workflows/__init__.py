@@ -11,7 +11,12 @@ from .repository import (
 )
 from .router import router
 from .schemas import GraphEdge, GraphNode, WorkflowDetail, WorkflowRead, WorkflowUpdate
-from .service import graph_to_schema, run_workflow, update_workflow
+from .service import (
+    graph_to_schema,
+    mark_interrupted_runs,
+    run_workflow,
+    update_workflow,
+)
 
 __all__ = [
     "GraphEdge",
@@ -27,6 +32,7 @@ __all__ = [
     "get_workflow_graph",
     "get_workflow_user_id",
     "graph_to_schema",
+    "mark_interrupted_runs",
     "router",
     "run_workflow",
     "update_workflow",

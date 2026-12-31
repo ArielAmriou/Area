@@ -1,5 +1,5 @@
 import { server, reply, request, requestsSeen } from './helpers/fakeServer'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import {
   getWorkflow,
   listWorkflows,
@@ -30,26 +30,14 @@ beforeEach(() => {
 })
 
 describe('toAutomation', () => {
-  afterEach(() => {
-    vi.useRealTimers()
-  })
-
   it('turns a workflow into a row with its switch and last update', () => {
-    vi.useFakeTimers({ now: new Date('2026-12-14T08:00:00Z') })
-
     expect(toAutomation(workflow)).toEqual({
       id: '7',
       name: 'Morning reminder',
       steps: [],
       isOn: false,
-      detail: 'updated 3 days ago',
+      updatedAt: '2026-12-11T08:00:00Z',
     })
-  })
-
-  it('says "now" for a workflow updated less than a minute ago', () => {
-    vi.useFakeTimers({ now: new Date('2026-12-11T08:00:30Z') })
-
-    expect(toAutomation(workflow).detail).toBe('updated now')
   })
 })
 
