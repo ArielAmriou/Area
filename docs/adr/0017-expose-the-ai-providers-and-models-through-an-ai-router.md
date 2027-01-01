@@ -32,7 +32,7 @@ In the settings of the AI node ([ADR-0016](0016-add-an-ai-node-behind-a-provider
 We choose **option 2**: `ai/router.py`, with the prefix `/ai`, registered in `app/main.py`.
 
 - `GET /ai/providers`: the providers (`key`, `name`) for the first drop-down.
-- `GET /ai/providers/{provider}/models`: the model ids of one provider, for the second drop-down. It calls the vendor with the key of the user, so the answer is cached in memory for a few minutes. An unknown provider is a `404`, a missing key a `503`, a vendor error a `502`.
+- `GET /ai/providers/{provider}/models`: the model ids of one provider, for the second drop-down. It calls the vendor with the key of the user, so the answer is cached in memory for a few minutes. An unknown provider is a `404`, a missing key a `503`, a vendor error a `502`. Each model is `{id, paid_only}`: `paid_only` is true when a free API key cannot use it, as listed by the provider (vendors do not say it in their model list).
 - Both routes need a login, like `/reactions`.
 - The route to store a key per user is not part of this decision: it comes with the key table, which the team has still to agree on.
 

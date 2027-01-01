@@ -5,6 +5,8 @@ import { serviceLook } from "../../api/services";
 import { Tile } from "../automations/ServiceFlow";
 import Icon from "../ui/Icon";
 import { surface } from "../ui/styles";
+import AiForm from "./AiForm";
+import { AI_REACTION, type PlaceholderOption } from "./aiNode";
 import ParamsForm from "./ParamsForm";
 
 export type Step = { id: string; type: string; params: Record<string, unknown> };
@@ -45,6 +47,12 @@ function PanelHeader({ kind, number, title, item, onClose }: PanelHeaderProps) {
   );
 }
 
+/** The longest prompt of the AI node, as its schema says. */
+function promptMaxLength(item: CatalogItem): number {
+  const schema = item.params_schema as { properties?: { prompt?: { maxLength?: number } } };
+  return schema.properties?.prompt?.maxLength ?? 32000;
+}
+
 type StepPanelProps = {
   step: Step;
   /** "When" for the trigger, "Then" for a REAction. */
@@ -54,13 +62,16 @@ type StepPanelProps = {
   items: CatalogItem[];
   /** The server's reason when it refused this step. */
   error?: string;
+  /** What the prompt of an AI node can take from the steps above. */
+  placeholders?: PlaceholderOption[];
   onChange: (step: Step) => void;
   onDelete: () => void;
   onClose: () => void;
 };
 
 /** Settings of a step (the trigger or a REAction): what it does, then its parameters. */
-function StepPanel({ step, kind, number, items, error, onChange, onDelete, onClose }: StepPanelProps) {
+function StepPanel(props: StepPanelProps) {
+  const { step, kind, number, items, error, placeholders = [], onChange, onDelete, onClose } = props;
   const { t } = useTranslation();
   const item = items.find((candidate) => candidate.key === step.type);
   const text =
@@ -80,7 +91,7 @@ function StepPanel({ step, kind, number, items, error, onChange, onDelete, onClo
 
   return (
     <aside aria-labelledby="panel-title" className={panelClass}>
-      <PanelHeader item={item} kind={kind} number={number} title={item?.name ?? text.empty} onClose={onClose} />
+      <PanelHeader item={item} kind={kind} number={number} title={!item ? text.empty : item.key === AI_REACTION ? t("ai.node") : item.name} onClose={onClose} />
 
       {error && (
         <p className="flex items-start gap-1.5 text-sm font-semibold text-danger" role="alert">
@@ -103,12 +114,22 @@ function StepPanel({ step, kind, number, items, error, onChange, onDelete, onClo
         </Select.Trigger>
         <Select.Popover>
           <ListBox>
-            {items.map((candidate) => (
-              <ListBox.Item key={candidate.key} id={candidate.key} textValue={candidate.name}>
-                {serviceLook(candidate.service).name} · {candidate.name}
-                <ListBox.ItemIndicator />
-              </ListBox.Item>
-            ))}
+            {items.map((candidate) => {
+              const label =
+                candidate.key === AI_REACTION
+                  ? t("ai.node")
+                  : `${serviceLook(candidate.service).name} · ${candidate.name}`;
+              return (
+                <ListBox.Item
+                  key={candidate.key}
+                  id={candidate.key}
+                  textValue={candidate.key === AI_REACTION ? label : candidate.name}
+                >
+                  {label}
+                  <ListBox.ItemIndicator />
+                </ListBox.Item>
+              );
+            })}
           </ListBox>
         </Select.Popover>
       </Select>
@@ -135,12 +156,22 @@ function StepPanel({ step, kind, number, items, error, onChange, onDelete, onClo
             </div>
           )}
           {/* key: a new step or action starts its fields from scratch. */}
-          <ParamsForm
-            key={`${step.id}-${step.type}`}
-            params={step.params}
-            schema={item.params_schema}
-            onChange={(params) => onChange({ ...step, params })}
-          />
+          {item.key === AI_REACTION ? (
+            <AiForm
+              key={step.id}
+              maxLength={promptMaxLength(item)}
+              params={step.params}
+              placeholders={placeholders}
+              onChange={(params) => onChange({ ...step, params })}
+            />
+          ) : (
+            <ParamsForm
+              key={`${step.id}-${step.type}`}
+              params={step.params}
+              schema={item.params_schema}
+              onChange={(params) => onChange({ ...step, params })}
+            />
+          )}
         </>
       )}
 

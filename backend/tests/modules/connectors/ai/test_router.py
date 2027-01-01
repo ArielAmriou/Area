@@ -53,10 +53,41 @@ def test_models_of_a_provider(
     response = client.get("/ai/providers/mistral/models", headers=_headers(client))
 
     assert response.status_code == 200
-    assert response.json() == [{"id": "a-model"}, {"id": "b-model"}]
+    assert response.json() == [
+        {"id": "a-model", "paid_only": False},
+        {"id": "b-model", "paid_only": False},
+    ]
     list_models.assert_awaited_once_with("k")
     assert get_key.await_args is not None
     assert get_key.await_args.args[1] == "mistral"
+
+
+def test_models_a_free_key_cannot_use_are_flagged(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _use_key(monkeypatch, "k")
+    ids = [
+        "gemini-2.5-computer-use-preview-10-2025",
+        "gemini-3.1-pro-preview",
+        "gemini-3.1-pro-preview-customtools",
+        "gemini-3.1-pro-preview-other",
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-flash-latest",
+        "gemini-pro-latest",
+    ]
+    monkeypatch.setattr(PROVIDERS["gemini"], "list_models", AsyncMock(return_value=ids))
+
+    response = client.get("/ai/providers/gemini/models", headers=_headers(client))
+
+    # Every model stays listed; only the exact ids are flagged.
+    assert [item["id"] for item in response.json()] == ids
+    assert [item["id"] for item in response.json() if not item["paid_only"]] == [
+        "gemini-3.1-pro-preview-other",
+        "gemini-flash-latest",
+    ]
+    assert PROVIDERS["mistral"].paid_only_models == frozenset()
+    assert PROVIDERS["groq"].paid_only_models == frozenset()
 
 
 def test_models_are_cached(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -68,7 +99,7 @@ def test_models_are_cached(client: TestClient, monkeypatch: pytest.MonkeyPatch) 
     client.get("/ai/providers/mistral/models", headers=headers)
     second = client.get("/ai/providers/mistral/models", headers=headers)
 
-    assert second.json() == [{"id": "a-model"}]
+    assert second.json() == [{"id": "a-model", "paid_only": False}]
     list_models.assert_awaited_once()
 
 

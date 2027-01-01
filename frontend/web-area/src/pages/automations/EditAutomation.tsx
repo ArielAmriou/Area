@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button, Input, Label, TextField } from "@heroui/react";
+import { Button, Input, Label, TextField, ToastQueue } from "@heroui/react";
 import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate, useParams } from "react-router";
 import {
@@ -13,7 +13,18 @@ import {
   type WorkflowFull,
 } from "../../api/automations";
 import { serviceLook } from "../../api/services";
+import { AI_REACTION, placeholderOptions } from "../../components/builder/aiNode";
 import BuilderCanvas, { type CanvasStep } from "../../components/builder/BuilderCanvas";
+import RunToasts from "../../components/builder/RunToasts";
+import {
+  INTERRUPTED,
+  applyRun,
+  createNotices,
+  forgetStep,
+  isAbout,
+  noMarks,
+  type RunOutcome,
+} from "../../components/builder/runWatch";
 import StepPanel, { type Step } from "../../components/builder/StepPanel";
 import {
   OUT,
@@ -26,6 +37,7 @@ import {
   updateStep,
   type Tree,
 } from "../../components/builder/tree";
+import { useRunWatch } from "../../components/builder/useRunWatch";
 import FormAlert from "../../components/form/FormAlert";
 import AppLayout from "../../components/layout/AppLayout";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
@@ -73,6 +85,38 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
   const [isConfirmingDelete, setConfirmingDelete] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
   const navigate = useNavigate();
+  const [toasts] = useState(() => new ToastQueue());
+  const [notices] = useState(() =>
+    createNotices({
+      add: (title, description) => toasts.add({ title, description, variant: "danger" }, { timeout: 0 }),
+      close: (key) => toasts.close(key),
+    }),
+  );
+  // The steps that failed in the last runs.
+  const [marks, setMarks] = useState(noMarks);
+
+  /** A run ended, started by the trigger or by "Run now": says what failed in it. */
+  const onRun = (outcome: RunOutcome) => {
+    notices.settle(outcome);
+    for (const failed of outcome.failed) {
+      const item = catalog.reactions.find((candidate) => candidate.key === failed.type);
+      const node = failed.type === AI_REACTION ? t("ai.node") : (item?.name ?? failed.type);
+      notices.show(
+        failed.ref,
+        outcome.runId,
+        isAbout(marks, outcome.runId, failed, steps)
+          ? t("runs.stepFailed", { number: numberOf(failed.ref), name: node })
+          : t("runs.oldStepFailed", { name: node }),
+        failed.error ?? t("runs.noReason"),
+      );
+    }
+    if (outcome.status === "dead" && outcome.failed.length === 0) {
+      notices.show(INTERRUPTED, outcome.runId, t("runs.interrupted"));
+    }
+    setMarks((current) => applyRun(current, outcome));
+  };
+  const watcher = useRunWatch(workflow.id, onRun);
+  const forget = (id: string) => setMarks((current) => forgetStep(current, id, watcher.current?.latestId() ?? 0));
 
   const onDelete = async () => {
     setError(null);
@@ -157,6 +201,8 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
     setRunning(true);
     try {
       if (!(await save(isOn))) return;
+      // The history is read before the run starts, so that even a very quick run counts as new.
+      await watcher.current?.poll();
       const status = await runWorkflow(workflow.id);
       if (status === 202) {
         setRanAt(new Date());
@@ -182,9 +228,15 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
     const item = items.find((candidate) => candidate.key === step.type);
     return {
       id: step.id,
-      title: item?.name ?? empty,
+      title: !item ? empty : item.key === AI_REACTION ? t("ai.node") : item.name,
       tile: item ? serviceLook(item.service).tile : undefined,
-      error: error?.stepId === step.id ? t("editor.checkStep") : undefined,
+      // A refused save comes first: it is about what is on screen now.
+      error:
+        error?.stepId === step.id
+          ? t("editor.checkStep")
+          : marks.failed[step.id]?.type === step.type
+            ? t("runs.nodeFailed")
+            : undefined,
       // A trigger has a single output; an empty step too, until its type is chosen.
       branches: step.id === TRIGGER_ID || !item ? [OUT] : (item.branches ?? [OUT]),
     };
@@ -346,14 +398,17 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
               items={catalog.reactions}
               kind="Then"
               number={numberOf(steps[selectedIndex].id)}
+              placeholders={placeholderOptions(tree, steps[selectedIndex].id, trigger.type, numbers)}
               step={steps[selectedIndex]}
               onChange={(step) => {
                 setTree(updateStep(tree, step, branchesOf(step.type)));
+                forget(step.id);
                 clearError(step.id);
               }}
               onClose={() => setSelectedId(null)}
               onDelete={() => {
                 setTree(deleteStep(tree, steps[selectedIndex].id));
+                forget(steps[selectedIndex].id);
                 setSelectedId(null);
                 clearError(steps[selectedIndex].id);
               }}
@@ -366,6 +421,8 @@ function Editor({ workflow, catalog }: { workflow: WorkflowFull; catalog: Catalo
           )}
         </div>
       </div>
+
+      <RunToasts queue={toasts} />
 
       <ConfirmDialog
         confirmLabel={t("common.delete")}

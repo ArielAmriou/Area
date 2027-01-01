@@ -73,6 +73,8 @@ function ServiceCard({ service }: { service: Service }) {
   const { t } = useTranslation();
   const { icon, color } = stateStyle[service.state];
   const label = t(`services.${service.state}`);
+  // Service names are proper names, except this one.
+  const name = service.id === "ai" ? t("ai.serviceName") : service.name;
   return (
     <li
       className={`${surface} flex flex-wrap items-center gap-4 p-6 max-sm:p-4 ${
@@ -81,7 +83,7 @@ function ServiceCard({ service }: { service: Service }) {
     >
       <Tile large step={service.tile} />
       <div className="flex grow basis-0 flex-col gap-1">
-        <h2 className="text-[17px] leading-6 font-semibold tracking-tight">{service.name}</h2>
+        <h2 className="text-[17px] leading-6 font-semibold tracking-tight">{name}</h2>
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <span className={`inline-flex items-center gap-1.25 font-semibold ${color}`}>
             <Icon small name={icon} />
@@ -90,7 +92,7 @@ function ServiceCard({ service }: { service: Service }) {
           <span className="text-muted">· {capabilities(service, t)}</span>
         </p>
       </div>
-      <ServiceAction service={service} />
+      <ServiceAction service={{ ...service, name }} />
     </li>
   );
 }

@@ -28,6 +28,9 @@ class AIProvider(ABC):
     name: str
     """Name shown to the user (`"Mistral AI"`)."""
 
+    paid_only_models: frozenset[str] = frozenset()
+    """The models a free API key cannot use. None unless the provider says so."""
+
     @abstractmethod
     async def list_models(self, api_key: str) -> list[str]:
         """The ids of the models the user can pick (`["mistral-small-latest", ...]`).

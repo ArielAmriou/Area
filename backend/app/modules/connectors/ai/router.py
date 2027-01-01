@@ -36,6 +36,8 @@ class ProviderItem(BaseModel):
 class ModelItem(BaseModel):
     id: str
     """Value to put in the `model` parameter of the node."""
+    paid_only: bool
+    """True when a free API key of the provider cannot use this model."""
 
 
 @router.get("/providers")
@@ -79,6 +81,9 @@ async def list_models(provider: str, user: CurrentUser) -> list[ModelItem]:
         # The message of an AIError never contains the key.
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(error)) from None
 
-    models = [ModelItem(id=model_id) for model_id in ids]
+    paid_only = PROVIDERS[provider].paid_only_models
+    models = [
+        ModelItem(id=model_id, paid_only=model_id in paid_only) for model_id in ids
+    ]
     _models_cache[cache_key] = (time.monotonic(), models)
     return models

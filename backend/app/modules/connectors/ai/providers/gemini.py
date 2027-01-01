@@ -34,6 +34,32 @@ _NOT_TEXT = {"tts", "image", "banana", "transcribe", "omni"}
 """The model list does not say what a model writes. Speech, image, video and music
 models also support `generateContent`, so they are recognised by their id."""
 
+# Still listed on 2027-01-01, but `generateContent` answers 404 NOT_FOUND "This
+# model models/X is no longer available to new users", and the model list has no
+# field to tell them apart. Exact ids: their variants may still work. Only hidden
+# from the list, so a saved workflow that uses one gets the usual error.
+_RETIRED_FOR_NEW_USERS = frozenset(
+    {
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-pro",
+        "gemini-4-argon",
+    }
+)
+
+# On 2027-01-01, a free key gets 429 with a free quota limit of 0 for these. The
+# model list has no field for it. Exact ids. Still listed: a paid key can use them.
+_NOT_ON_FREE_PLAN = frozenset(
+    {
+        "gemini-2.5-computer-use-preview-10-2025",
+        "gemini-3.1-pro-preview",
+        "gemini-3.1-pro-preview-customtools",
+        "gemini-4-carbon",
+        "gemini-4-neon",
+        "gemini-pro-latest",
+    }
+)
+
 STATUS_MESSAGES = {
     400: "refused the request: check the API key, the model and the prompt",
     401: "refused the API key",
@@ -47,6 +73,7 @@ STATUS_MESSAGES = {
 class GeminiProvider(AIProvider):
     key = "gemini"
     name = "Google Gemini"
+    paid_only_models = _NOT_ON_FREE_PLAN
 
     async def list_models(self, api_key: str) -> list[str]:
         ids: set[str] = set()
@@ -64,7 +91,7 @@ class GeminiProvider(AIProvider):
             except KeyError, TypeError, AttributeError:
                 raise AIError("Gemini sent an unexpected answer") from None
             if not token:
-                return sorted(ids)
+                return sorted(ids - _RETIRED_FOR_NEW_USERS)
             params = {"pageSize": PAGE_SIZE, "pageToken": str(token)}
         raise AIError("Gemini sent too many pages of models")
 

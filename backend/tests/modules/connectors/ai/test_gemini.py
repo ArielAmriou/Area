@@ -192,6 +192,21 @@ def test_list_models_follows_the_pages_and_keeps_the_text_models(
     assert seen[1].headers["x-goog-api-key"] == KEY
 
 
+def test_list_models_hides_only_the_models_closed_to_new_users(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    closed = [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-pro",
+        "gemini-4-argon",
+    ]
+    variants = ["gemini-2.5-flash-preview-09-2025", "gemini-2.5-pro-latest"]
+    _reply(monkeypatch, 200, {"models": [_model(name) for name in closed + variants]})
+
+    assert asyncio.run(provider.list_models(KEY)) == sorted(variants)
+
+
 def test_list_models_can_be_empty(monkeypatch: pytest.MonkeyPatch) -> None:
     _reply(monkeypatch, 200, {})
 
