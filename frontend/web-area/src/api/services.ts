@@ -21,6 +21,7 @@ export type Service = {
 
 /** Display name and tile of the services the server knows; others get a capitalized name and initial. */
 const known: Record<string, { name: string; tile: FlowStep }> = {
+  ai: { name: "AI", tile: { kind: "ai" } },
   discord: { name: "Discord", tile: "D" },
   gmail: { name: "Gmail", tile: "G" },
   google_drive: { name: "Google Drive", tile: "GD" },

@@ -178,3 +178,31 @@ export async function runWorkflow(id: number): Promise<number> {
   });
   return response.status;
 }
+
+export type Run = components["schemas"]["RunRead"];
+export type RunDetail = components["schemas"]["RunDetail"];
+
+/** The latest runs of a workflow, newest first, or null if they can't be loaded. */
+export async function listRuns(id: number): Promise<Run[] | null> {
+  try {
+    const { data } = await client.GET("/workflows/{workflow_id}/runs", {
+      // The most the server gives: none is missed after the tab stayed hidden for a while.
+      params: { path: { workflow_id: id }, query: { limit: 100 } },
+    });
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** One run of a workflow with its steps, or null if it can't be loaded. */
+export async function getRun(workflowId: number, runId: number): Promise<RunDetail | null> {
+  try {
+    const { data } = await client.GET("/workflows/{workflow_id}/runs/{run_id}", {
+      params: { path: { workflow_id: workflowId, run_id: runId } },
+    });
+    return data ?? null;
+  } catch {
+    return null;
+  }
+}

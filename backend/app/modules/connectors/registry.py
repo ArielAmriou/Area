@@ -34,6 +34,7 @@ from pydantic import BaseModel
 
 from app.models.edge import DEFAULT_BRANCH
 
+from .ai import AIJson, run_generate_text
 from .discord import DiscordJson, run_post_message
 from .link_previous_to_next import fill_params
 from .logic import IfJson, run_if
@@ -160,6 +161,13 @@ REACTIONS: dict[str, Reaction] = {
         description="Send a message to a Discord channel through a webhook.",
         model=DiscordJson,
         run=run_post_message,
+    ),
+    "ai.generate_text": Reaction(
+        service="ai",
+        name="Generate text",
+        description="Send a prompt to an AI model and get its answer as text.",
+        model=AIJson,
+        run=run_generate_text,
     ),
     "telegram.send_message": Reaction(
         service="telegram",

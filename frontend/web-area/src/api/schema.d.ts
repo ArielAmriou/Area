@@ -201,6 +201,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ai/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Providers
+         * @description The AI providers a user can pick in the AI node, sorted by key.
+         */
+        get: operations["list_providers_ai_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/providers/{provider}/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Models
+         * @description The models of `provider` that can answer a prompt, sorted by id.
+         *
+         *     The answer is kept for a few minutes (`MODELS_CACHE_SECONDS`).
+         */
+        get: operations["list_models_ai_providers__provider__models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflows/": {
         parameters: {
             query?: never;
@@ -310,6 +352,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflows/{workflow_id}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List My Workflow Runs
+         * @description The run history of a workflow of the logged-in user, newest first.
+         *
+         *     A run is listed as soon as it starts, as `running`: poll this route to see
+         *     it end. A workflow of someone else is answered like one that does not exist
+         *     (`404`).
+         */
+        get: operations["list_my_workflow_runs_workflows__workflow_id__runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflows/{workflow_id}/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read My Workflow Run
+         * @description One run of a workflow of the logged-in user, with the event and each step.
+         *
+         *     The steps appear while the run goes: poll this route until `status` is no
+         *     longer `running`. A run of another workflow, or a workflow of someone else,
+         *     is answered like one that does not exist (`404`).
+         */
+        get: operations["read_my_workflow_run_workflows__workflow_id__runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -411,6 +501,77 @@ export interface components {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
         };
+        /** ModelItem */
+        ModelItem: {
+            /** Id */
+            id: string;
+            /** Paid Only */
+            paid_only: boolean;
+        };
+        /** ProviderItem */
+        ProviderItem: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * RunDetail
+         * @description A run with the event it got and its steps, in the order the nodes started.
+         *
+         *     The skipped steps come last.
+         */
+        RunDetail: {
+            /** Id */
+            id: number;
+            /** Workflow Id */
+            workflow_id: number;
+            status: components["schemas"]["WorkflowStatus"];
+            trigger: components["schemas"]["RunTrigger"];
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** End At */
+            end_at: string | null;
+            /** Event */
+            event: {
+                [key: string]: unknown;
+            };
+            /** Steps */
+            steps: components["schemas"]["StepRead"][];
+        };
+        /**
+         * RunRead
+         * @description One run of a workflow, as the history lists it.
+         *
+         *     `status`: `running` while it goes, then `success`, `failed` (a node failed)
+         *     or `dead` (the server stopped during the run). `trigger`: `hook` (an event
+         *     of the action) or `manual` (`POST /workflows/{id}/run`). `end_at` is null
+         *     while the run goes.
+         */
+        RunRead: {
+            /** Id */
+            id: number;
+            /** Workflow Id */
+            workflow_id: number;
+            status: components["schemas"]["WorkflowStatus"];
+            trigger: components["schemas"]["RunTrigger"];
+            /**
+             * Start At
+             * Format: date-time
+             */
+            start_at: string;
+            /** End At */
+            end_at: string | null;
+        };
+        /**
+         * RunTrigger
+         * @description What started a run: a hook event or the "run now" button.
+         * @enum {string}
+         */
+        RunTrigger: "hook" | "manual";
         /** ServiceEntry */
         ServiceEntry: {
             /** Name */
@@ -420,6 +581,44 @@ export interface components {
             /** Reactions */
             reactions: components["schemas"]["CatalogItem"][];
         };
+        /**
+         * StepRead
+         * @description How one node went in a run.
+         *
+         *     `node_ref` and `type` are those of the node when it ran: the workflow may
+         *     have changed since. `status`: `running`, `success`, `failed` (see `error`)
+         *     or `skipped` (it did not run: a branch above was not taken, or a node above
+         *     failed; `start_at` is then null). `branch`: the output the node took (`out`,
+         *     `true`...), null if it failed or ended its path. `output`: what the node
+         *     returned; `{"truncated": true, "size": <bytes>}` if it was too large.
+         */
+        StepRead: {
+            /** Id */
+            id: number;
+            /** Node Ref */
+            node_ref: string;
+            /** Type */
+            type: string;
+            status: components["schemas"]["StepStatus"];
+            /** Branch */
+            branch: string | null;
+            /** Output */
+            output: {
+                [key: string]: unknown;
+            } | null;
+            /** Error */
+            error: string | null;
+            /** Start At */
+            start_at: string | null;
+            /** End At */
+            end_at: string | null;
+        };
+        /**
+         * StepStatus
+         * @description The state of one node in a run. `skipped`: a branch above it was not taken.
+         * @enum {string}
+         */
+        StepStatus: "running" | "success" | "failed" | "skipped";
         /** Token */
         Token: {
             /** Access Token */
@@ -551,6 +750,12 @@ export interface components {
             edges: components["schemas"]["GraphEdge"][];
             action?: components["schemas"]["ActionNode"] | null;
         };
+        /**
+         * WorkflowStatus
+         * @description The state of a run. `dead`: the process stopped while it was running.
+         * @enum {string}
+         */
+        WorkflowStatus: "running" | "success" | "failed" | "dead";
     };
     responses: never;
     parameters: never;
@@ -825,6 +1030,78 @@ export interface operations {
             };
         };
     };
+    list_providers_ai_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderItem"][];
+                };
+            };
+        };
+    };
+    list_models_ai_providers__provider__models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                provider: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelItem"][];
+                };
+            };
+            /** @description Unknown provider */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The provider call failed */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No API key for it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list_my_workflows_workflows__get: {
         parameters: {
             query?: {
@@ -1049,6 +1326,86 @@ export interface operations {
             };
             /** @description The workflow has no REAction */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_workflow_runs_workflows__workflow_id__runs_get: {
+        parameters: {
+            query?: {
+                skip?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workflow_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunRead"][];
+                };
+            };
+            /** @description Workflow not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_my_workflow_run_workflows__workflow_id__runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflow_id: number;
+                run_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Run not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
