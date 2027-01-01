@@ -7,7 +7,7 @@
 
 ## Context and problem
 
-The project wants an "AI node": a REAction that sends a prompt to a language model and publishes the answer for the next nodes. Several vendors must be usable (Mistral, Grok, OpenAI, Claude...), and the user picks the vendor, then the model, in the settings of the node. Each vendor has its own URL, authentication, request body and answer shape. We need a design where adding a vendor does not touch the node, the registry or the workers.
+The project wants an "AI node": a REAction that sends a prompt to a language model and publishes the answer for the next nodes. Several vendors must be usable (Mistral, Groq, OpenAI, Claude...), and the user picks the vendor, then the model, in the settings of the node. Each vendor has its own URL, authentication, request body and answer shape. We need a design where adding a vendor does not touch the node, the registry or the workers.
 
 ## Decision drivers
 
@@ -38,8 +38,8 @@ The project wants an "AI node": a REAction that sends a prompt to a language mod
 
 We choose **option 2**, with `httpx` and no SDK, because it gives one node for the front and keeps a new vendor to one file.
 
-- `app/modules/connectors/ai/` has `providers/` (`base.py` with `AIProvider` and `AIError`, `mistral.py`), `schemas.py` (`AIJson`: `provider`, `model`, `prompt`), `reactions.py` and `credentials.py`.
-- A provider is stateless and receives the API key on each call. Where the key comes from is only decided by `credentials.get_api_key(user_id, provider)`, an async function that reads `MISTRAL_API_KEY` for now.
+- `app/modules/connectors/ai/` has `providers/` (`base.py` with `AIProvider` and `AIError`, one file per vendor: `mistral.py`, `gemini.py`, `groq.py`, and `_http.py` for the error handling they share), `schemas.py` (`AIJson`: `provider`, `model`, `prompt`), `reactions.py` and `credentials.py`.
+- A provider is stateless and receives the API key on each call. Where the key comes from is only decided by `credentials.get_api_key(user_id, provider)`, an async function that reads `MISTRAL_API_KEY`, `GEMINI_API_KEY` or `GROQ_API_KEY` for now.
 - `AIJson` refuses an unknown `provider` when the workflow is saved. The model is not checked there (it needs a network call): an unknown model fails when the node runs.
 - The node is registered as `ai.generate_text` in `REACTIONS` ([ADR-0010](0010-dispatch-reactions-through-an-explicit-registry.md)), so it is listed by `GET /reactions`. Its output is `{"text": "<answer>"}`, read by the next node with `{{previous.text}}` ([ADR-0011](0011-link-the-output-of-a-node-to-the-input-of-the-next.md)).
 - Providers raise `AIError` with `from None`, with a fixed message built from the HTTP status: neither the key nor the prompt can leak.
@@ -48,7 +48,7 @@ We choose **option 2**, with `httpx` and no SDK, because it gives one node for t
 
 ### Positive
 
-- Adding Grok or OpenAI is one class and one line in `PROVIDERS`.
+- Adding a vendor such as OpenAI is one class and one line in `PROVIDERS`.
 - The front gets one node type and builds the form from `params_schema`.
 - Moving the key to the database changes `credentials.py` only.
 
@@ -66,3 +66,5 @@ We choose **option 2**, with `httpx` and no SDK, because it gives one node for t
 
 - Related: [ADR-0010](0010-dispatch-reactions-through-an-explicit-registry.md), [ADR-0011](0011-link-the-output-of-a-node-to-the-input-of-the-next.md), [ADR-0017](0017-expose-the-ai-providers-and-models-through-an-ai-router.md)
 - Mistral API: <https://docs.mistral.ai/api/>
+- Gemini API: <https://ai.google.dev/api>
+- Groq API: <https://console.groq.com/docs/api-reference>

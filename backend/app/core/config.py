@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     discord_webhook_url: str = ""
     telegram_bot_token: str = ""
     mistral_api_key: str = ""
+    gemini_api_key: str = ""
+    groq_api_key: str = ""
 
 
 settings = Settings()

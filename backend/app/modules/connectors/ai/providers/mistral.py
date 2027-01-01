@@ -10,14 +10,18 @@ Two endpoints are used, both with the header `Authorization: Bearer <key>`:
 
 from typing import Any
 
-import httpx
-
+from ._http import request_json
 from .base import AIError, AIProvider
 
 API_URL = "https://api.mistral.ai/v1"
 
-TIMEOUT = httpx.Timeout(60.0, connect=10.0)
-"""An answer can take several seconds, the 5 seconds default of httpx is too short."""
+STATUS_MESSAGES = {
+    401: "refused the API key",
+    402: "says the account has no API budget or subscription",
+    404: "does not know this model",
+    422: "refused the request: check the model and the prompt",
+    429: "rate limit reached, try again later",
+}
 
 
 class MistralProvider(AIProvider):
@@ -58,34 +62,14 @@ class MistralProvider(AIProvider):
         """Call Mistral and return the decoded JSON. Raises `AIError`, never leaks the key."""
         if not api_key:
             raise AIError("Mistral API key is not set")
-        try:
-            async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-                response = await client.request(
-                    method,
-                    API_URL + path,
-                    json=json,
-                    headers={"Authorization": f"Bearer {api_key}"},
-                )
-                response.raise_for_status()
-            return response.json()
-        except httpx.HTTPStatusError as error:
-            raise AIError(_status_message(error.response.status_code)) from None
-        except httpx.HTTPError:
-            raise AIError("Mistral request failed") from None
-        except ValueError:
-            raise AIError("Mistral sent an unexpected answer") from None
-
-
-def _status_message(status: int) -> str:
-    if status == 401:
-        return "Mistral refused the API key (HTTP 401)"
-    if status == 404:
-        return "Mistral does not know this model (HTTP 404)"
-    if status == 422:
-        return "Mistral refused the request: check the model and the prompt (HTTP 422)"
-    if status == 429:
-        return "Mistral rate limit reached, try again later (HTTP 429)"
-    return f"Mistral request failed (HTTP {status})"
+        return await request_json(
+            "Mistral",
+            method,
+            API_URL + path,
+            headers={"Authorization": f"Bearer {api_key}"},
+            status_messages=STATUS_MESSAGES,
+            json=json,
+        )
 
 
 def _text_of(content: Any) -> str:

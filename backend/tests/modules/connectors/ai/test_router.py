@@ -31,7 +31,11 @@ def test_providers_are_listed(client: TestClient) -> None:
     response = client.get("/ai/providers", headers=_headers(client))
 
     assert response.status_code == 200
-    assert response.json() == [{"key": "mistral", "name": "Mistral AI"}]
+    assert response.json() == [
+        {"key": "gemini", "name": "Google Gemini"},
+        {"key": "groq", "name": "Groq"},
+        {"key": "mistral", "name": "Mistral AI"},
+    ]
 
 
 def test_routes_need_a_login(client: TestClient) -> None:

@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from app.core.config import settings
 from app.modules.connectors import NodeResult, registry
 from app.modules.connectors.ai import PROVIDERS, AIError, reactions
 
@@ -60,6 +61,21 @@ def test_no_key_raises_and_calls_nothing(monkeypatch: pytest.MonkeyPatch) -> Non
         asyncio.run(registry.run_reaction("ai.generate_text", params, user_id=1))
 
     generate.assert_not_awaited()
+
+
+@pytest.mark.parametrize("provider", ["gemini", "groq", "mistral"])
+def test_every_provider_has_its_own_key(
+    monkeypatch: pytest.MonkeyPatch, provider: str
+) -> None:
+    for name in ("gemini", "groq", "mistral"):
+        monkeypatch.setattr(settings, f"{name}_api_key", f"{name}-key")
+    generate = AsyncMock(return_value="ok")
+    monkeypatch.setattr(PROVIDERS[provider], "generate", generate)
+    params = {"provider": provider, "model": "m", "prompt": "Hi"}
+
+    asyncio.run(registry.run_reaction("ai.generate_text", params, user_id=1))
+
+    generate.assert_awaited_once_with(f"{provider}-key", "m", "Hi")
 
 
 @pytest.mark.parametrize(

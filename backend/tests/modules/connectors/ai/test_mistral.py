@@ -6,7 +6,7 @@ import httpx
 import pytest
 
 from app.modules.connectors.ai import AIError
-from app.modules.connectors.ai.providers import PROVIDERS, mistral
+from app.modules.connectors.ai.providers import PROVIDERS, _http
 
 KEY = "SECRET-MISTRAL-KEY"
 provider = PROVIDERS["mistral"]
@@ -17,7 +17,7 @@ def _mock_mistral(
 ) -> None:
     """Make the provider talk to `handler` instead of the network."""
     monkeypatch.setattr(
-        mistral.httpx,
+        _http.httpx,
         "AsyncClient",
         functools.partial(httpx.AsyncClient, transport=handler),
     )
@@ -92,7 +92,14 @@ def test_generate_without_a_key_calls_nothing(monkeypatch: pytest.MonkeyPatch) -
 
 @pytest.mark.parametrize(
     ("status", "expected"),
-    [(401, "key"), (404, "model"), (422, "422"), (429, "rate limit"), (500, "500")],
+    [
+        (401, "key"),
+        (402, "no API budget or subscription"),
+        (404, "model"),
+        (422, "422"),
+        (429, "rate limit"),
+        (500, "500"),
+    ],
 )
 def test_http_errors_raise_without_the_key(
     monkeypatch: pytest.MonkeyPatch, status: int, expected: str

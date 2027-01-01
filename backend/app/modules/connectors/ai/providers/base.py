@@ -1,4 +1,4 @@
-"""The interface every AI provider (Mistral, Grok, OpenAI...) implements.
+"""The interface every AI provider (Mistral, Groq, OpenAI...) implements.
 
 A provider is a small stateless object: it knows how to talk to one vendor's
 HTTP API and nothing else. It never reads the settings or the database. The
