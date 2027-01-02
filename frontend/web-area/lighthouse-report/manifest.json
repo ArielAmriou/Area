@@ -1,0 +1,20 @@
+[
+  {
+    "url": "http://localhost:44049/login",
+    "isRepresentativeRun": true,
+    "htmlPath": "/home/juliettesisto/Epitech/3Year/Projects/Area/frontend/web-area/lighthouse-report/localhost-login-2026_12_22_12_13_01.report.html",
+    "jsonPath": "/home/juliettesisto/Epitech/3Year/Projects/Area/frontend/web-area/lighthouse-report/localhost-login-2026_12_22_12_13_01.report.json",
+    "summary": {
+      "accessibility": 1
+    }
+  },
+  {
+    "url": "http://localhost:44049/register",
+    "isRepresentativeRun": true,
+    "htmlPath": "/home/juliettesisto/Epitech/3Year/Projects/Area/frontend/web-area/lighthouse-report/localhost-register-2026_12_22_12_13_06.report.html",
+    "jsonPath": "/home/juliettesisto/Epitech/3Year/Projects/Area/frontend/web-area/lighthouse-report/localhost-register-2026_12_22_12_13_06.report.json",
+    "summary": {
+      "accessibility": 1
+    }
+  }
+]
