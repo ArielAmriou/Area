@@ -1,7 +1,8 @@
 import { useState, type SyntheticEvent } from "react";
 import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
-import { Link as RouterLink, useNavigate } from "react-router";
+import { Link as RouterLink, useNavigate, useSearchParams } from "react-router";
 import { login } from "../../api/auth";
+import { API_URL } from "../../api/client";
 import AuthLayout from "../../components/layout/AuthLayout";
 import FormAlert from "../../components/form/FormAlert";
 import GoogleIcon from "../../components/ui/GoogleIcon";
@@ -9,9 +10,23 @@ import OrDivider from "../../components/form/OrDivider";
 import PasswordField from "../../components/form/PasswordField";
 import { primaryButton, secondaryButton } from "../../components/ui/styles";
 
+// Error codes the server appends as ?error=<code> when a Google sign-in fails
+// (see /auth/google/callback). Anything unexpected falls back to a generic message.
+const GOOGLE_ERRORS: Record<string, string> = {
+  google_cancelled: "Google sign-in was cancelled.",
+  google_failed: "Google sign-in failed. Try again.",
+  google_unavailable: "Google sign-in is unavailable right now.",
+  email_not_verified: "Your Google email isn't verified, so we can't sign you in with it.",
+  account_disabled: "This account is disabled.",
+};
+
 function Login() {
   const navigate = useNavigate();
-  const [error, setError] = useState<string | null>(null);
+  const [searchParams] = useSearchParams();
+  const googleErrorCode = searchParams.get("error");
+  const [error, setError] = useState<string | null>(
+    googleErrorCode ? (GOOGLE_ERRORS[googleErrorCode] ?? GOOGLE_ERRORS.google_failed) : null,
+  );
   const [isPending, setPending] = useState(false);
 
   const onSubmit = async (e: SyntheticEvent<HTMLFormElement>) => {
@@ -40,7 +55,9 @@ function Login() {
         className={secondaryButton}
         variant="outline"
         onPress={() => {
-          // TODO: start the Google OAuth flow once the server exposes it.
+          // Full-page navigation: the server redirects to Google, then back to
+          // the web client. It is not a fetch call (see /auth/google/login).
+          window.location.href = `${API_URL}/auth/google/login`;
         }}
       >
         <GoogleIcon />
