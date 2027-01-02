@@ -1,0 +1,80 @@
+// German texts of the mobile app. Typed as `Translation`: a key missing or added here is a type error.
+import type { Translation } from "./en";
+
+const de: Translation = {
+  language: {
+    code: "de",
+  },
+  common: {
+    tryAgain: "Erneut versuchen",
+    loading: "Wird geladen",
+    somethingWrong: "Etwas ist schiefgelaufen. Versuche es noch einmal.",
+  },
+  date: {
+    long: "{{day}}. {{month}} {{year}}",
+    month0: "Januar",
+    month1: "Februar",
+    month2: "März",
+    month3: "April",
+    month4: "Mai",
+    month5: "Juni",
+    month6: "Juli",
+    month7: "August",
+    month8: "September",
+    month9: "Oktober",
+    month10: "November",
+    month11: "Dezember",
+  },
+  tabs: {
+    automations: "Automatisierungen",
+    account: "Konto",
+  },
+  field: {
+    show: "Anzeigen",
+    hide: "Verbergen",
+  },
+  login: {
+    title: "Anmelden",
+    server: "Server",
+    edit: "Bearbeiten",
+    done: "Fertig",
+    google: "Weiter mit Google",
+    or: "oder",
+    email: "E-Mail",
+    password: "Passwort",
+    forgot: "Vergessen?",
+    enterBoth: "Gib deine E-Mail und dein Passwort ein.",
+    wrongCredentials: "E-Mail oder Passwort ist falsch.",
+    cantReach: "Der Server ist nicht erreichbar. Prüfe seine Adresse und versuche es noch einmal.",
+    loggingIn: "Anmeldung…",
+    logIn: "Anmelden",
+    noAccount: "Noch kein Konto?",
+    createAccount: "Konto erstellen",
+  },
+  workflows: {
+    title: "Meine Automatisierungen",
+    loadError: "Deine Automatisierungen können nicht geladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
+    empty: "Noch keine Automatisierungen.",
+    useWeb: "Um eine Automatisierung zu erstellen oder zu bearbeiten, nutze die Webversion.",
+    on: "An",
+    off: "Aus",
+    updated: " · aktualisiert {{when}}",
+    turnedOn: "„{{name}}“ ist eingeschaltet.",
+    turnedOff: "„{{name}}“ ist ausgeschaltet.",
+    cantTurnOn: "„{{name}}“ konnte nicht eingeschaltet werden. Versuche es noch einmal.",
+    cantTurnOff: "„{{name}}“ konnte nicht ausgeschaltet werden. Versuche es noch einmal.",
+    undo: "Rückgängig",
+  },
+  profile: {
+    title: "Konto",
+    memberSince: "Mitglied seit",
+    role: "Rolle",
+    admin: "Administrator",
+    member: "Mitglied",
+    server: "Server",
+    loadError: "Dein Konto kann nicht geladen werden. Versuche es noch einmal.",
+    logOut: "Abmelden",
+  },
+};
+
+export default de;

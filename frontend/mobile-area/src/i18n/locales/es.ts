@@ -1,0 +1,80 @@
+// Spanish texts of the mobile app. Typed as `Translation`: a key missing or added here is a type error.
+import type { Translation } from "./en";
+
+const es: Translation = {
+  language: {
+    code: "es",
+  },
+  common: {
+    tryAgain: "Reintentar",
+    loading: "Cargando",
+    somethingWrong: "Algo salió mal. Inténtalo de nuevo.",
+  },
+  date: {
+    long: "{{day}} de {{month}} de {{year}}",
+    month0: "enero",
+    month1: "febrero",
+    month2: "marzo",
+    month3: "abril",
+    month4: "mayo",
+    month5: "junio",
+    month6: "julio",
+    month7: "agosto",
+    month8: "septiembre",
+    month9: "octubre",
+    month10: "noviembre",
+    month11: "diciembre",
+  },
+  tabs: {
+    automations: "Automatizaciones",
+    account: "Cuenta",
+  },
+  field: {
+    show: "Mostrar",
+    hide: "Ocultar",
+  },
+  login: {
+    title: "Iniciar sesión",
+    server: "Servidor",
+    edit: "Editar",
+    done: "Listo",
+    google: "Continuar con Google",
+    or: "o",
+    email: "Correo electrónico",
+    password: "Contraseña",
+    forgot: "¿La olvidaste?",
+    enterBoth: "Escribe tu correo electrónico y tu contraseña.",
+    wrongCredentials: "Correo electrónico o contraseña incorrectos.",
+    cantReach: "No se puede conectar con el servidor. Revisa su dirección e inténtalo de nuevo.",
+    loggingIn: "Iniciando sesión…",
+    logIn: "Iniciar sesión",
+    noAccount: "¿No tienes cuenta?",
+    createAccount: "Crear una cuenta",
+  },
+  workflows: {
+    title: "Mis automatizaciones",
+    loadError: "No se pueden cargar tus automatizaciones. Revisa tu conexión e inténtalo de nuevo.",
+    empty: "Aún no hay automatizaciones.",
+    useWeb: "Para crear o editar una automatización, usa la versión web.",
+    on: "Activada",
+    off: "Desactivada",
+    updated: " · actualizada {{when}}",
+    turnedOn: "«{{name}}» está activada.",
+    turnedOff: "«{{name}}» está desactivada.",
+    cantTurnOn: "No se pudo activar «{{name}}». Inténtalo de nuevo.",
+    cantTurnOff: "No se pudo desactivar «{{name}}». Inténtalo de nuevo.",
+    undo: "Deshacer",
+  },
+  profile: {
+    title: "Cuenta",
+    memberSince: "Miembro desde",
+    role: "Rol",
+    admin: "Administrador",
+    member: "Miembro",
+    server: "Servidor",
+    loadError: "No se puede cargar tu cuenta. Inténtalo de nuevo.",
+    logOut: "Cerrar sesión",
+  },
+};
+
+export default es;

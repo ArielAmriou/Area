@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { NavLink, useLocation } from "react-router";
 import type { CurrentUser } from "../../hooks/useCurrentUser";
 import Icon, { type IconName } from "../ui/Icon";
 import AccountMenu from "./AccountMenu";
+import LanguageSwitch from "./LanguageSwitch";
 import Logo from "./Logo";
 
-const navItems: { to: string; label: string; icon: IconName }[] = [
-  { to: "/", label: "Automations", icon: "bolt" },
-  { to: "/services", label: "Services", icon: "grid" },
+const navItems: { to: string; label: "layout.automations" | "layout.services"; icon: IconName }[] = [
+  { to: "/", label: "layout.automations", icon: "bolt" },
+  { to: "/services", label: "layout.services", icon: "grid" },
 ];
 
 type AppLayoutProps = {
@@ -22,6 +24,7 @@ type AppLayoutProps = {
 
 /** Frame of every signed-in page: black top bar with the navigation, then the page column. */
 function AppLayout({ user, narrow = false, fullWidth = false, children }: AppLayoutProps) {
+  const { t } = useTranslation();
   const { pathname } = useLocation();
 
   return (
@@ -29,32 +32,36 @@ function AppLayout({ user, narrow = false, fullWidth = false, children }: AppLay
       <header className="sticky top-0 z-10 border-b border-bar-line bg-bar text-bar-ink">
         <div className="mx-auto flex max-w-256 flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-2 sm:px-8 sm:py-3">
           <Logo className="text-bar-ink" />
-          <nav aria-label="Main navigation">
+          <nav aria-label={t("layout.mainNavigation")}>
             <ul className="flex gap-1 rounded-[16px] border border-bar-line p-1">
               {navItems.map((item) => {
                 const isCurrent = pathname === item.to;
+                const label = t(item.label);
                 return (
                   <li key={item.to}>
                     <NavLink
-                      aria-label={item.label}
+                      aria-label={label}
                       className={`inline-flex h-12 min-w-12 items-center justify-center gap-2 rounded-[10px] text-sm font-semibold no-underline ${
                         isCurrent
                           ? "bg-brand pr-4.5 pl-3.5 text-brand-foreground max-sm:px-3"
                           : "px-3 text-bar-muted hover:bg-bar-hover hover:text-bar-ink"
                       }`}
-                      data-tip={isCurrent ? undefined : item.label}
+                      data-tip={isCurrent ? undefined : label}
                       end
                       to={item.to}
                     >
                       <Icon name={item.icon} />
-                      {isCurrent && <span className="max-sm:hidden">{item.label}</span>}
+                      {isCurrent && <span className="max-sm:hidden">{label}</span>}
                     </NavLink>
                   </li>
                 );
               })}
             </ul>
           </nav>
-          <AccountMenu user={user} />
+          <div className="flex items-center gap-2">
+            <LanguageSwitch className="text-bar-muted hover:bg-bar-hover hover:text-bar-ink" />
+            <AccountMenu user={user} />
+          </div>
         </div>
       </header>
       {fullWidth ? (

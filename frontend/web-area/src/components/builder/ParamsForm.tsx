@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Description, FieldError, Input, Label, ListBox, Select, TextArea, TextField } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 import Icon from "../ui/Icon";
 import { secondaryButton } from "../ui/styles";
 
@@ -55,15 +56,10 @@ function kindOf(schema: Schema): Kind {
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** Names of the timer's choices. Other choices show their key. */
-const variantNames: Record<string, string> = {
-  minutes: "Every few minutes",
-  day: "Every day",
-  week: "Every week",
-  month: "Every month",
-  at: "At a date and time",
-  in: "After a delay",
-};
+/** The timer's choices, which have a translated name. Other choices show their key. */
+const timerVariants = ["minutes", "day", "week", "month", "at", "in"] as const;
+type TimerVariant = (typeof timerVariants)[number];
+const isTimerVariant = (id: string): id is TimerVariant => (timerVariants as readonly string[]).includes(id);
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -87,6 +83,7 @@ const labelClass = "text-sm font-semibold";
 const descriptionClass = "text-sm text-muted";
 
 function JsonField({ name, schema, isRequired, value, onChange }: FieldProps) {
+  const { t } = useTranslation();
   const [text, setText] = useState(value === undefined ? "" : JSON.stringify(value, null, 2));
   const [isInvalid, setInvalid] = useState(false);
 
@@ -114,9 +111,9 @@ function JsonField({ name, schema, isRequired, value, onChange }: FieldProps) {
       }}
     >
       <Label className={labelClass}>{schema.title ?? name}</Label>
-      <Description className={descriptionClass}>{schema.description ?? "Advanced: JSON value."}</Description>
+      <Description className={descriptionClass}>{schema.description ?? t("params.json")}</Description>
       <TextArea className="font-mono text-sm" rows={3} />
-      <FieldError className="text-sm font-semibold">This isn't valid JSON.</FieldError>
+      <FieldError className="text-sm font-semibold">{t("params.invalidJson")}</FieldError>
     </TextField>
   );
 }
@@ -130,11 +127,12 @@ type ChoiceFieldProps = {
 };
 
 function ChoiceField({ label, description, options, value, onChange }: ChoiceFieldProps) {
+  const { t } = useTranslation();
   return (
     <Select
       fullWidth
       className="gap-2"
-      placeholder="Choose…"
+      placeholder={t("common.choose")}
       value={value ?? null}
       onChange={(key) => {
         if (key !== null) onChange(String(key));
@@ -229,6 +227,7 @@ type ListFieldProps = Omit<FieldProps, "isRequired"> & { items: Schema; root: Sc
 
 /** A list of objects: one group of fields per item, which can be removed, and a button to add one. */
 function ListField({ name, schema, items, root, value, onChange }: ListFieldProps) {
+  const { t } = useTranslation();
   const list = Array.isArray(value) ? (value as Params[]) : [];
   const label = schema.title ?? name;
   // An empty list is removed, so the server uses its default.
@@ -247,9 +246,9 @@ function ListField({ name, schema, items, root, value, onChange }: ListFieldProp
               {label} {i + 1}
             </span>
             <button
-              aria-label={`Remove ${label.toLowerCase()} ${i + 1}`}
+              aria-label={t("params.removeItem", { label, number: i + 1 })}
               className="tip-end inline-grid size-12 place-items-center rounded-[10px] text-danger hover:bg-sunken"
-              data-tip="Remove"
+              data-tip={t("params.remove")}
               type="button"
               onClick={() => set(list.filter((_, j) => j !== i))}
             >
@@ -271,7 +270,7 @@ function ListField({ name, schema, items, root, value, onChange }: ListFieldProp
         onClick={() => set([...list, {}])}
       >
         <Icon name="plus" />
-        Add {label.toLowerCase()}
+        {t("params.addItem", { label })}
       </button>
     </fieldset>
   );
@@ -287,8 +286,9 @@ type FieldsProps = {
 };
 
 function Fields({ schema, root, params, hidden, onChange }: FieldsProps) {
+  const { t } = useTranslation();
   const properties = Object.entries(schema.properties ?? {}).filter(([name]) => name !== hidden);
-  if (properties.length === 0) return <p className="text-sm text-muted">This step has no settings.</p>;
+  if (properties.length === 0) return <p className="text-sm text-muted">{t("params.noSettings")}</p>;
 
   return properties.map(([name, property]) => {
     const field = nonNull(resolve(property, root));
@@ -330,6 +330,7 @@ function Fields({ schema, root, params, hidden, onChange }: FieldsProps) {
  * choice of the shape, then its own fields.
  */
 function VariantFields({ schema, params, onChange }: { schema: Schema; params: Params; onChange: (p: Params) => void }) {
+  const { t } = useTranslation();
   const key = schema.discriminator?.propertyName ?? "type";
   const variants = (schema.oneOf ?? []).map((variant) => resolve(variant, schema));
   const idOf = (variant: Schema) => String(variant.properties?.[key]?.const ?? "");
@@ -338,8 +339,11 @@ function VariantFields({ schema, params, onChange }: { schema: Schema; params: P
   return (
     <>
       <ChoiceField
-        label="When"
-        options={variants.map((variant) => ({ id: idOf(variant), name: variantNames[idOf(variant)] ?? idOf(variant) }))}
+        label={t("params.when")}
+        options={variants.map((variant) => {
+          const id = idOf(variant);
+          return { id, name: isTimerVariant(id) ? t(`params.${id}`) : id };
+        })}
         value={current && idOf(current)}
         onChange={(id) => {
           const variant = variants.find((v) => idOf(v) === id);

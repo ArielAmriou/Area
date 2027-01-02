@@ -1,7 +1,9 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { useDeviceLanguage } from "@/i18n/useLanguage";
 
 export default function RootLayout() {
+  useDeviceLanguage();
   return (
     <>
       <StatusBar style="dark" />

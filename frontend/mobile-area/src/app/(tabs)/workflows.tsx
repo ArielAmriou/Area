@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -8,8 +9,9 @@ import { listWorkflows, setWorkflowOn, type Workflow } from "@/api/workflows";
 import { Button } from "@/components/Button";
 import { ScreenTitle } from "@/components/ScreenTitle";
 import { Switch } from "@/components/Switch";
+import { timeAgo } from "@/i18n/format";
+import { useLanguage } from "@/i18n/useLanguage";
 import { colors, radius, space, targetMin } from "@/theme";
-import { timeAgo } from "@/utils/timeAgo";
 
 type Notice = { kind: "info" | "error"; text: string; undo?: () => void };
 
@@ -25,6 +27,7 @@ async function fetchWorkflows(): Promise<LoadResult> {
 
 /** The automations of the account, with a switch to turn each one on or off. */
 export default function Workflows() {
+  const { t } = useTranslation();
   const [workflows, setWorkflows] = useState<Workflow[] | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -80,32 +83,32 @@ export default function Workflows() {
       setOn(workflow.id, !enable);
       setNotice({
         kind: "error",
-        text: `Couldn't turn ${enable ? "on" : "off"} "${workflow.name}". Try again.`,
+        text: t(enable ? "workflows.cantTurnOn" : "workflows.cantTurnOff", { name: workflow.name }),
       });
       return;
     }
     setNotice({
       kind: "info",
-      text: `"${workflow.name}" turned ${enable ? "on" : "off"}.`,
+      text: t(enable ? "workflows.turnedOn" : "workflows.turnedOff", { name: workflow.name }),
       undo: () => toggle(workflow, !enable),
     });
   };
 
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={[styles.screen, { backgroundColor: colors.bg }]}>
-      <ScreenTitle>My automations</ScreenTitle>
+      <ScreenTitle>{t("workflows.title")}</ScreenTitle>
 
       {workflows === null ? (
         <View style={styles.center}>
           {loadError ? (
             <>
               <Text style={[styles.body, styles.centerText, { color: colors.ink }]}>
-                Can&apos;t load your automations. Check your connection and try again.
+                {t("workflows.loadError")}
               </Text>
-              <Button label="Try again" onPress={load} variant="secondary" />
+              <Button label={t("common.tryAgain")} onPress={load} variant="secondary" />
             </>
           ) : (
-            <ActivityIndicator accessibilityLabel="Loading" color={colors.ink} />
+            <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.ink} />
           )}
         </View>
       ) : (
@@ -114,12 +117,12 @@ export default function Workflows() {
           data={workflows}
           keyExtractor={(workflow) => String(workflow.id)}
           ListEmptyComponent={
-            <Text style={[styles.body, styles.centerText, { color: colors.ink }]}>No automations yet.</Text>
+            <Text style={[styles.body, styles.centerText, { color: colors.ink }]}>{t("workflows.empty")}</Text>
           }
           ListFooterComponent={
             <View style={styles.footer}>
               <Text style={[styles.small, styles.centerText, { color: colors.inkMuted }]}>
-                To create or edit an automation, use the web version.
+                {t("workflows.useWeb")}
               </Text>
             </View>
           }
@@ -141,6 +144,8 @@ type CardProps = {
 };
 
 function WorkflowCard({ workflow, busy, onToggle }: CardProps) {
+  const { t } = useTranslation();
+  const language = useLanguage();
   return (
     <View
       style={[
@@ -155,9 +160,11 @@ function WorkflowCard({ workflow, busy, onToggle }: CardProps) {
         </Text>
         <Text style={styles.small}>
           <Text style={[styles.strong, { color: workflow.enable ? colors.success : colors.inkMuted }]}>
-            {workflow.enable ? "On" : "Off"}
+            {workflow.enable ? t("workflows.on") : t("workflows.off")}
           </Text>
-          <Text style={{ color: colors.inkMuted }}> · updated {timeAgo(workflow.updated_at)}</Text>
+          <Text style={{ color: colors.inkMuted }}>
+            {t("workflows.updated", { when: timeAgo(workflow.updated_at, language) })}
+          </Text>
         </Text>
       </View>
       <Switch
@@ -171,6 +178,7 @@ function WorkflowCard({ workflow, busy, onToggle }: CardProps) {
 }
 
 function NoticeBar({ notice }: { notice: Notice }) {
+  const { t } = useTranslation();
   const error = notice.kind === "error";
   return (
     <View
@@ -186,7 +194,7 @@ function NoticeBar({ notice }: { notice: Notice }) {
       <Text style={[styles.body, styles.noticeText, { color: colors.ink }]}>{notice.text}</Text>
       {notice.undo && (
         <Pressable accessibilityRole="button" onPress={notice.undo} style={styles.undo}>
-          <Text style={[styles.strong, styles.underline, { color: colors.primary }]}>Undo</Text>
+          <Text style={[styles.strong, styles.underline, { color: colors.primary }]}>{t("workflows.undo")}</Text>
         </Pressable>
       )}
     </View>

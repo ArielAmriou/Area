@@ -8,6 +8,8 @@ import {
   type NodeProps,
   type NodeTypes,
 } from "@xyflow/react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import { Tile, type FlowStep } from "../automations/ServiceFlow";
 import Icon from "../ui/Icon";
 import { elseIfNumber } from "./condition";
@@ -21,7 +23,7 @@ const GAP = 24;
 
 type StepData = {
   /** "When" for the trigger, "Then" for a REAction. */
-  kind: string;
+  kind: "When" | "Then";
   number: number;
   title: string;
   /** Absent: nothing chosen yet, a dashed tile. */
@@ -40,6 +42,7 @@ type AddNode = Node<AddData, "add">;
 const hiddenHandle = "!size-0 !min-h-0 !min-w-0 !border-0 !bg-transparent";
 
 function StepNodeView({ data }: NodeProps<StepNode>) {
+  const { t } = useTranslation();
   const { kind, number, title, tile, isSelected, error } = data;
   const errorId = `step-${number}-error`;
   return (
@@ -67,7 +70,8 @@ function StepNodeView({ data }: NodeProps<StepNode>) {
         )}
         <span className="flex min-w-0 grow flex-col">
           <span className="text-[13px] leading-4.5 font-semibold text-muted">
-            <b className="font-bold text-foreground">{kind}</b> · step {number}
+            <b className="font-bold text-foreground">{kind === "When" ? t("step.when") : t("step.then")}</b> ·{" "}
+            {t("step.number", { number })}
           </span>
           <span className="truncate text-[15px] leading-5.5 font-semibold">{title}</span>
           {error && (
@@ -136,12 +140,12 @@ function useWidth() {
 }
 
 /** What a branch is called next to its line. Nothing for the single output of most steps. */
-function branchLabel(branch: string): string | undefined {
+function branchLabel(branch: string, t: TFunction): string | undefined {
   if (branch === OUT) return undefined;
-  if (branch === "true") return "If true";
-  if (branch === "false") return "Else";
+  if (branch === "true") return t("canvas.ifTrue");
+  if (branch === "false") return t("canvas.else");
   const elseIf = elseIfNumber(branch);
-  if (elseIf !== undefined) return `Else if ${elseIf}`;
+  if (elseIf !== undefined) return t("canvas.elseIf", { number: elseIf });
   return branch;
 }
 
@@ -155,6 +159,7 @@ const edgeStyle = { stroke: "var(--edge)", strokeWidth: 2 };
  */
 function BuilderCanvas(props: BuilderCanvasProps) {
   const { trigger, steps, edges, numbers, selectedId, onSelect, onInsert, onAddParallel } = props;
+  const { t } = useTranslation();
   const { ref, width } = useWidth();
   const byId = new Map([trigger, ...steps].map((step) => [step.id, step]));
 
@@ -209,8 +214,7 @@ function BuilderCanvas(props: BuilderCanvasProps) {
       const branchCenter = branchLeft + branchWidths[i] / 2;
       const children = childrenOf(edges, id, branch);
       const number = isTrigger ? 1 : (numbers.get(id) ?? 0);
-      const label = branchLabel(branch);
-      const where = label ? `on "${label}" of step ${number}` : `after step ${number}`;
+      const label = branchLabel(branch, t);
       const addId = `add-${id}-${branch}`;
       nodes.push({
         id: addId,
@@ -218,7 +222,13 @@ function BuilderCanvas(props: BuilderCanvasProps) {
         position: { x: branchCenter - ADD_SIZE / 2, y: addY },
         // Above the steps, so its hint bubble is not hidden by the next step.
         zIndex: 1,
-        data: { label: `Add a step ${where}`, tip: "Add a step", source: id, branch, action: "insert" },
+        data: {
+          label: label ? t("canvas.addOn", { branch: label, number }) : t("canvas.addAfter", { number }),
+          tip: t("canvas.addTip"),
+          source: id,
+          branch,
+          action: "insert",
+        },
       });
       lines.push({ id: `${id}-${addId}`, source: id, target: addId, type: "smoothstep", style: edgeStyle, label });
       if (children.length > 0) {
@@ -228,8 +238,8 @@ function BuilderCanvas(props: BuilderCanvasProps) {
           position: { x: branchCenter + ADD_SIZE / 2 + GAP / 2, y: addY },
           zIndex: 1,
           data: {
-            label: `Add a step next to the ones ${where}`,
-            tip: "Add a step next to these",
+            label: label ? t("canvas.addNextOn", { branch: label, number }) : t("canvas.addNextAfter", { number }),
+            tip: t("canvas.addNextTip"),
             source: id,
             branch,
             action: "parallel",
@@ -254,7 +264,7 @@ function BuilderCanvas(props: BuilderCanvasProps) {
   return (
     <section
       ref={ref}
-      aria-label="Steps, top to bottom"
+      aria-label={t("canvas.label")}
       className="w-full"
       style={{ height: (height + GAP) * zoom + GAP }}
     >

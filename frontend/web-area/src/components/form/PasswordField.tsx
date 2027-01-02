@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button, Description, FieldError, InputGroup, Label, TextField } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 
 function EyeIcon({ crossed }: { crossed: boolean }) {
   return (
@@ -24,6 +25,7 @@ type PasswordFieldProps = {
 };
 
 function PasswordField({ label, name, labelAside, hint, validate, onChange, autoComplete }: PasswordFieldProps) {
+  const { t } = useTranslation();
   const [isVisible, setVisible] = useState(false);
 
   return (
@@ -42,7 +44,7 @@ function PasswordField({ label, name, labelAside, hint, validate, onChange, auto
         <InputGroup.Suffix className="border-0 pe-0.5">
           <Button
             isIconOnly
-            aria-label={isVisible ? "Hide password" : "Show password"}
+            aria-label={isVisible ? t("auth.hidePassword") : t("auth.showPassword")}
             aria-pressed={isVisible}
             className="size-11 rounded-[10px]"
             variant="ghost"
