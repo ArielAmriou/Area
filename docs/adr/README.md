@@ -24,6 +24,7 @@ The detailed evidence (POCs, scoring grids, logs) lives in the spikes under [`sp
 | [0013](0013-use-caddy-reverse-proxy-for-https.md) | Use a Caddy reverse proxy container for HTTPS | infrastructure | Proposed | 2026-12-13 |
 | [0014](0014-stop-a-workflow-with-a-condition-node.md) | Stop a workflow with a condition node registered as a REAction | backend | Superseded by [0015](0015-store-a-workflow-as-a-tree-of-nodes-linked-by-edges.md) | 2026-12-14 |
 | [0015](0015-store-a-workflow-as-a-tree-of-nodes-linked-by-edges.md) | Store a workflow as a tree of nodes linked by edges | backend, persistence, frontend | Proposed | 2026-12-21 |
+| [0016](0016-sign-in-with-google-through-oidc.md) | Sign in with Google through OpenID Connect, next to email and password | backend, persistence | Proposed | 2026-12-26 |
 
 ## Statuses
 

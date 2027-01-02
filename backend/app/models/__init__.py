@@ -11,6 +11,7 @@ from app.models.edge import Edge
 from app.models.hook import Hook
 from app.models.node import Node
 from app.models.user import User
+from app.models.user_identity import UserIdentity
 from app.models.workflow import Workflow, WorkflowArchive, WorkflowRunStep
 
 __all__ = [
@@ -18,6 +19,7 @@ __all__ = [
     "Hook",
     "Node",
     "User",
+    "UserIdentity",
     "Workflow",
     "WorkflowArchive",
     "WorkflowRunStep",
