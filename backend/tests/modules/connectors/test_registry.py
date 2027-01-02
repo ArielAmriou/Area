@@ -3,7 +3,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.modules.connectors import registry
+from app.modules.connectors import NodeResult, registry
 from app.modules.connectors.discord import reactions
 
 
@@ -15,7 +15,7 @@ def test_known_key_calls_its_function(monkeypatch: pytest.MonkeyPatch) -> None:
         registry.run_reaction("discord.post_message", {"content": "hi"}, user_id=1)
     )
 
-    assert result == {}
+    assert result == NodeResult({}, "out")
     send.assert_awaited_once()
     assert send.await_args is not None
     assert send.await_args.args[1].content == "hi"
@@ -60,3 +60,41 @@ def test_timer_check_always_triggers_and_keeps_the_state() -> None:
 def test_check_rejects_bad_key_or_params(key: str, params: dict[str, object]) -> None:
     with pytest.raises(ValueError):
         asyncio.run(registry.check_action(key, params, user_id=1, state={}))
+
+
+def test_a_plain_output_is_put_on_the_out_branch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(reactions, "post_message", AsyncMock())
+
+    result = asyncio.run(
+        registry.run_reaction("discord.post_message", {"content": "hi"}, user_id=1)
+    )
+
+    assert result.branch == "out"
+
+
+def test_an_undeclared_branch_is_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def wrong_branch(*args: object) -> NodeResult:
+        return NodeResult({}, "maybe")
+
+    entry = registry.REACTIONS["logic.if"]
+    monkeypatch.setitem(
+        registry.REACTIONS,
+        "logic.if",
+        registry.Reaction(
+            service=entry.service,
+            name=entry.name,
+            description=entry.description,
+            model=entry.model,
+            run=wrong_branch,
+            branches=entry.branches,
+        ),
+    )
+
+    with pytest.raises(ValueError, match="undeclared branch"):
+        asyncio.run(
+            registry.run_reaction(
+                "logic.if", {"left": "a", "operator": "equals", "right": "a"}, 1
+            )
+        )

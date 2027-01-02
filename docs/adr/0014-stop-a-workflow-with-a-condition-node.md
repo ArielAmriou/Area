@@ -1,6 +1,6 @@
 # ADR-0014: Stop a workflow with a condition node registered as a REAction
 
-- **Status:** Proposed
+- **Status:** Superseded by [ADR-0015](0015-store-a-workflow-as-a-tree-of-nodes-linked-by-edges.md)
 - **Date:** 2026-12-14
 - **Deciders:** pierrick
 - **Scope:** backend

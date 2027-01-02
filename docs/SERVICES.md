@@ -86,7 +86,7 @@ Example: `{"type": "day", "time": "08:00", "timezone": "Europe/Paris"}`.
 
 ### 2.3 Condition: `logic.if`
 
-Runs the next steps only if the condition is true; otherwise the workflow stops there, which is not a failure. Not a third-party service: it is built in. Code: `backend/app/modules/connectors/logic/`, decision in [ADR-0014](adr/0014-stop-a-workflow-with-a-condition-node.md).
+Runs the steps hanging from its `true` branch only if the condition is true; otherwise that path ends there, which is not a failure. There is no "else" (`false` branch) yet. Not a third-party service: it is built in. Code: `backend/app/modules/connectors/logic/`, decision in [ADR-0015](adr/0015-store-a-workflow-as-a-tree-of-nodes-linked-by-edges.md) (first in [ADR-0014](adr/0014-stop-a-workflow-with-a-condition-node.md)).
 
 | Parameter  | Type | Description                                                         |
 | ---------- | ---- | ------------------------------------------------------------------- |
@@ -96,7 +96,7 @@ Runs the next steps only if the condition is true; otherwise the workflow stops 
 
 Example: `{"left": "{{previous.subject}}", "operator": "contains", "right": "invoice"}`. Right after a timer, `{"left": "{{previous.minute}}", "operator": "is_odd"}` runs the workflow only on odd minutes.
 
-- True: the node returns the previous output unchanged, so the next node can still use `{{previous.subject}}`.
+- True: the node passes the previous output on unchanged, so the next node can still use `{{previous.subject}}`.
 - `greater_than` / `less_than` with a side that is not a number, or `is_odd` / `is_even` with a `left` that is not a whole number, fail the run.
 - No "else": several conditions in a row mean "and".
 
@@ -135,10 +135,10 @@ Sends a text message to a Telegram chat with the AREA bot, through the [Bot API 
 
 These show the concrete use behind each service (*quality over quantity*).
 
-> The placeholders follow the syntax of the subject (`{{ trigger.subject }}`, `{{ node_1.url }}`), that is a node may read any earlier node. The server today fills only `{{previous.name}}` and `{{previous_node}}`, the output of the node right before ([ADR-0011](adr/0011-link-the-output-of-a-node-to-the-input-of-the-next.md)): until the other key paths exist, an example that reads the trigger from a later node does not work as written.
+> A node can read the event with `{{ trigger.subject }}`, its parent's output with `{{ previous.subject }}`, and the output of any node above it in the tree with `{{ nodes.<id>.url }}`, where `<id>` is the id of that node in the workflow ([ADR-0011](adr/0011-link-the-output-of-a-node-to-the-input-of-the-next.md), [ADR-0015](adr/0015-store-a-workflow-as-a-tree-of-nodes-linked-by-edges.md)).
 
 1. **Mail alert**: `gmail.new_email` (filtered sender) → `discord.post_message` + `telegram.send_message` with `{{ trigger.subject }}`.
-2. **Mail to issue**: `gmail.new_email` → condition: `{{ trigger.subject }}` contains "bug" → `github.create_issue` with `{{ trigger.subject }}` as title and `{{ trigger.body }}` as body, then `telegram.send_message` with `{{ node_1.url }}`.
+2. **Mail to issue**: `gmail.new_email` → condition: `{{ trigger.subject }}` contains "bug" → `github.create_issue` with `{{ trigger.subject }}` as title and `{{ trigger.body }}` as body, then `telegram.send_message` with `{{ nodes.issue.url }}` (`issue` being the id of the `github.create_issue` node).
 3. **New pull request notice**: `github.new_pull_request` → `discord.post_message` with `{{ trigger.title }}` and `{{ trigger.url }}`.
 4. **Daily reminder**: `timer.every` (`day`, 08:00) → `discord.post_message` + `telegram.send_message` + `gmail.send_email` + `github.create_issue` (daily checklist). *Four reaction nodes, as required for the final demo.*
 5. **Telegram to Discord bridge**: `telegram.new_message` → `discord.post_message` with `{{ trigger.text }}`.

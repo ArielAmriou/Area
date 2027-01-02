@@ -1,5 +1,6 @@
 import { useState, type SyntheticEvent } from "react";
 import { Button, Description, FieldError, Form, Input, Label, TextField } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 import { Link as RouterLink, useNavigate } from "react-router";
 import AppLayout from "../../components/layout/AppLayout";
 import FormAlert from "../../components/form/FormAlert";
@@ -12,6 +13,7 @@ import { useCurrentUser } from "../../hooks/useCurrentUser";
  * to add its steps.
  */
 function NewAutomation() {
+  const { t } = useTranslation();
   const user = useCurrentUser();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
@@ -28,9 +30,9 @@ function NewAutomation() {
         navigate(`/automations/${workflow.id}/edit`);
         return;
       }
-      setError(status === 422 ? "This name can't be used. Try another one." : "Something went wrong. Try again.");
+      setError(status === 422 ? t("newAutomation.nameRefused") : t("common.somethingWrong"));
     } catch {
-      setError("Can't reach the server. Try again.");
+      setError(t("common.cantReach"));
     } finally {
       setPending(false);
     }
@@ -38,7 +40,7 @@ function NewAutomation() {
 
   return (
     <AppLayout narrow user={user}>
-      <h1 className={pageTitle}>New automation</h1>
+      <h1 className={pageTitle}>{t("newAutomation.title")}</h1>
 
       <Form className={`${surface} flex flex-col gap-6 p-8 max-sm:p-4`} onSubmit={onSubmit}>
         {error && <FormAlert message={error} />}
@@ -49,10 +51,10 @@ function NewAutomation() {
           className="gap-2"
           maxLength={50}
           name="name"
-          validate={(value) => (value.trim() === "" ? "Enter a name." : null)}
+          validate={(value) => (value.trim() === "" ? t("newAutomation.enterName") : null)}
         >
-          <Label className="text-sm font-semibold">Name</Label>
-          <Description className="text-sm text-muted">Up to 50 characters, such as “Morning reminder”.</Description>
+          <Label className="text-sm font-semibold">{t("newAutomation.name")}</Label>
+          <Description className="text-sm text-muted">{t("newAutomation.nameHint")}</Description>
           <Input autoFocus className="h-12 text-base" />
           <FieldError className="text-sm font-semibold" />
         </TextField>
@@ -62,10 +64,10 @@ function NewAutomation() {
             className={`${secondaryButton} inline-flex items-center bg-surface px-6 text-foreground no-underline hover:bg-sunken`}
             to="/"
           >
-            Cancel
+            {t("common.cancel")}
           </RouterLink>
           <Button className={primaryButton} isPending={isPending} type="submit">
-            Create
+            {t("newAutomation.create")}
           </Button>
         </div>
       </Form>

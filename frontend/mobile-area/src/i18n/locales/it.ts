@@ -1,0 +1,80 @@
+// Italian texts of the mobile app. Typed as `Translation`: a key missing or added here is a type error.
+import type { Translation } from "./en";
+
+const it: Translation = {
+  language: {
+    code: "it",
+  },
+  common: {
+    tryAgain: "Riprova",
+    loading: "Caricamento",
+    somethingWrong: "Qualcosa è andato storto. Riprova.",
+  },
+  date: {
+    long: "{{day}} {{month}} {{year}}",
+    month0: "gennaio",
+    month1: "febbraio",
+    month2: "marzo",
+    month3: "aprile",
+    month4: "maggio",
+    month5: "giugno",
+    month6: "luglio",
+    month7: "agosto",
+    month8: "settembre",
+    month9: "ottobre",
+    month10: "novembre",
+    month11: "dicembre",
+  },
+  tabs: {
+    automations: "Automazioni",
+    account: "Account",
+  },
+  field: {
+    show: "Mostra",
+    hide: "Nascondi",
+  },
+  login: {
+    title: "Accedi",
+    server: "Server",
+    edit: "Modifica",
+    done: "Fine",
+    google: "Continua con Google",
+    or: "oppure",
+    email: "Email",
+    password: "Password",
+    forgot: "Dimenticata?",
+    enterBoth: "Inserisci email e password.",
+    wrongCredentials: "Email o password errate.",
+    cantReach: "Impossibile raggiungere il server. Controlla l'indirizzo e riprova.",
+    loggingIn: "Accesso in corso…",
+    logIn: "Accedi",
+    noAccount: "Non hai un account?",
+    createAccount: "Crea un account",
+  },
+  workflows: {
+    title: "Le mie automazioni",
+    loadError: "Impossibile caricare le tue automazioni. Controlla la connessione e riprova.",
+    empty: "Ancora nessuna automazione.",
+    useWeb: "Per creare o modificare un'automazione, usa la versione web.",
+    on: "Attiva",
+    off: "Disattiva",
+    updated: " · aggiornata {{when}}",
+    turnedOn: "«{{name}}» è attiva.",
+    turnedOff: "«{{name}}» è disattivata.",
+    cantTurnOn: "Impossibile attivare «{{name}}». Riprova.",
+    cantTurnOff: "Impossibile disattivare «{{name}}». Riprova.",
+    undo: "Annulla",
+  },
+  profile: {
+    title: "Account",
+    memberSince: "Membro dal",
+    role: "Ruolo",
+    admin: "Amministratore",
+    member: "Membro",
+    server: "Server",
+    loadError: "Impossibile caricare il tuo account. Riprova.",
+    logOut: "Esci",
+  },
+};
+
+export default it;

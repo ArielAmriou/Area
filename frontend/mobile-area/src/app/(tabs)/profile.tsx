@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -7,8 +8,8 @@ import { getMe, logout, type User } from "@/api/auth";
 import { getApiUrl } from "@/api/client";
 import { Button } from "@/components/Button";
 import { ScreenTitle } from "@/components/ScreenTitle";
+import { formatDate } from "@/i18n/format";
 import { colors, radius, space } from "@/theme";
-import { formatDate } from "@/utils/formatDate";
 import { initialsOf } from "@/utils/initials";
 
 type LoadResult = User | null | "unreachable";
@@ -23,6 +24,7 @@ async function fetchMe(): Promise<LoadResult> {
 
 /** The signed-in account: its details, the server the app uses, and logging out. */
 export default function Profile() {
+  const { t } = useTranslation();
   const [user, setUser] = useState<User | null>(null);
   const [loadError, setLoadError] = useState(false);
 
@@ -54,7 +56,7 @@ export default function Profile() {
 
   return (
     <SafeAreaView edges={["top", "left", "right"]} style={styles.screen}>
-      <ScreenTitle>Account</ScreenTitle>
+      <ScreenTitle>{t("profile.title")}</ScreenTitle>
       <ScrollView contentContainerStyle={styles.content}>
         {user !== null ? (
           <View style={styles.card} testID="profile-card">
@@ -67,21 +69,21 @@ export default function Profile() {
               </Text>
             </View>
             <View>
-              <Detail label="Member since">{formatDate(user.created_at)}</Detail>
-              <Detail label="Role">{user.is_superuser ? "Admin" : "Member"}</Detail>
-              <Detail label="Server">{getApiUrl()}</Detail>
+              <Detail label={t("profile.memberSince")}>{formatDate(user.created_at, t)}</Detail>
+              <Detail label={t("profile.role")}>{user.is_superuser ? t("profile.admin") : t("profile.member")}</Detail>
+              <Detail label={t("profile.server")}>{getApiUrl()}</Detail>
             </View>
           </View>
         ) : loadError ? (
           <View style={styles.center}>
-            <Text style={[styles.body, styles.centerText]}>Can&apos;t load your account. Try again.</Text>
-            <Button label="Try again" onPress={retry} variant="secondary" />
+            <Text style={[styles.body, styles.centerText]}>{t("profile.loadError")}</Text>
+            <Button label={t("common.tryAgain")} onPress={retry} variant="secondary" />
           </View>
         ) : (
-          <ActivityIndicator accessibilityLabel="Loading" color={colors.ink} style={styles.center} />
+          <ActivityIndicator accessibilityLabel={t("common.loading")} color={colors.ink} style={styles.center} />
         )}
 
-        <Button label="Log out" onPress={onLogout} testID="profile-logout" variant="secondary" />
+        <Button label={t("profile.logOut")} onPress={onLogout} testID="profile-logout" variant="secondary" />
       </ScrollView>
     </SafeAreaView>
   );

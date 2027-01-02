@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client'
+import './i18n'
 import Router from './Router.tsx'
 import './index.css'
 

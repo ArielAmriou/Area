@@ -1,12 +1,13 @@
-"""The condition node (`logic.if`): the rest of the workflow runs only if it is true."""
+"""The condition node (`logic.if`): the next nodes run only if it is true.
+
+It has a single branch, `true`. A false condition ends the path. An "else"
+(`false` branch) may come later: declare it in the registry and return it here.
+"""
 
 from typing import Any
 
+from ..result import NodeResult
 from .schemas import IfJson, Operator
-
-
-class StopWorkflow(Exception):
-    """The condition is false: the next nodes must not run. This is not a failure."""
 
 
 def _number(text: str) -> float:
@@ -51,12 +52,12 @@ def is_true(params: IfJson) -> bool:
 
 async def run_if(
     params: IfJson, user_id: int, previous_node: dict[str, Any] | None
-) -> dict[str, Any]:
-    """Pass the previous output on unchanged if the condition is true.
+) -> NodeResult:
+    """Pass the previous output on unchanged, on the `true` branch.
 
-    The next node can then still read the data of the node before the
-    condition. Raises `StopWorkflow` if the condition is false.
+    The next nodes can then still read the data of the node before the
+    condition. If the condition is false, the path ends (`branch=None`): that
+    is not a failure.
     """
-    if not is_true(params):
-        raise StopWorkflow
-    return dict(previous_node or {})
+    branch = "true" if is_true(params) else None
+    return NodeResult(dict(previous_node or {}), branch)

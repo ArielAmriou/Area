@@ -1,5 +1,6 @@
 import { router } from "expo-router";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -10,6 +11,7 @@ import { TextField } from "@/components/TextField";
 import { colors, radius, space, targetMin } from "@/theme";
 
 export default function Login() {
+  const { t } = useTranslation();
   const [server, setServer] = useState(getApiUrl);
   const [editingServer, setEditingServer] = useState(false);
   const [email, setEmail] = useState("");
@@ -28,7 +30,7 @@ export default function Login() {
   const onSubmit = async () => {
     if (pending) return;
     if (email.trim() === "" || password === "") {
-      setError("Enter your email and password.");
+      setError(t("login.enterBoth"));
       return;
     }
     setError(null);
@@ -39,9 +41,9 @@ export default function Login() {
         router.replace("/workflows");
         return;
       }
-      setError(status === 401 ? "Incorrect email or password." : "Something went wrong. Try again.");
+      setError(status === 401 ? t("login.wrongCredentials") : t("common.somethingWrong"));
     } catch {
-      setError("Can't reach the server. Check its address and try again.");
+      setError(t("login.cantReach"));
     } finally {
       setPending(false);
     }
@@ -60,17 +62,17 @@ export default function Login() {
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.titleWrap}>
             <Text accessibilityRole="header" style={[styles.title, { color: colors.ink }]}>
-              Log in
+              {t("login.title")}
             </Text>
             <View style={[styles.titleBand, { backgroundColor: colors.accent }]} />
           </View>
 
           <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.ink }]}>
             <View style={styles.flex}>
-              <Text style={[styles.small, { color: colors.inkMuted }]}>Server</Text>
+              <Text style={[styles.small, { color: colors.inkMuted }]}>{t("login.server")}</Text>
               {editingServer ? (
                 <TextInput
-                  accessibilityLabel="Server"
+                  accessibilityLabel={t("login.server")}
                   autoCapitalize="none"
                   autoCorrect={false}
                   autoFocus
@@ -91,7 +93,7 @@ export default function Login() {
               onPress={() => setEditingServer((value) => !value)}
               style={styles.linkButton}
             >
-              <Text style={[styles.strong, { color: colors.primary }]}>{editingServer ? "Done" : "Edit"}</Text>
+              <Text style={[styles.strong, { color: colors.primary }]}>{editingServer ? t("login.done") : t("login.edit")}</Text>
             </Pressable>
           </View>
 
@@ -101,14 +103,14 @@ export default function Login() {
                 <Text style={[styles.strong, { color: colors.ink }]}>G</Text>
               </View>
             }
-            label="Continue with Google"
+            label={t("login.google")}
             onPress={onGoogle}
             variant="secondary"
           />
 
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.divider}>
             <View style={[styles.dividerLine, { backgroundColor: colors.line }]} />
-            <Text style={[styles.small, { color: colors.inkMuted }]}>or</Text>
+            <Text style={[styles.small, { color: colors.inkMuted }]}>{t("login.or")}</Text>
             <View style={[styles.dividerLine, { backgroundColor: colors.line }]} />
           </View>
 
@@ -126,7 +128,7 @@ export default function Login() {
             autoCapitalize="none"
             autoComplete="email"
             inputMode="email"
-            label="Email"
+            label={t("login.email")}
             onChangeText={setEmail}
             testID="login-email"
             textContentType="emailAddress"
@@ -134,10 +136,10 @@ export default function Login() {
           />
           <TextField
             autoComplete="current-password"
-            label="Password"
+            label={t("login.password")}
             labelAside={
               <Pressable accessibilityRole="link" onPress={() => {}}>
-                <Text style={[styles.small, styles.underline, { color: colors.primary }]}>Forgot?</Text>
+                <Text style={[styles.small, styles.underline, { color: colors.primary }]}>{t("login.forgot")}</Text>
               </Pressable>
             }
             onChangeText={setPassword}
@@ -152,14 +154,14 @@ export default function Login() {
         <View style={[styles.footer, { borderColor: colors.line, backgroundColor: colors.bg }]}>
           <Button
             icon={pending ? <ActivityIndicator color={colors.onAccent} /> : undefined}
-            label={pending ? "Logging in…" : "Log in"}
+            label={pending ? t("login.loggingIn") : t("login.logIn")}
             onPress={onSubmit}
             testID="login-submit"
           />
           <Text style={[styles.small, styles.center, { color: colors.inkMuted }]}>
-            No account?{" "}
+            {t("login.noAccount")}{" "}
             <Text accessibilityRole="link" onPress={() => {}} style={[styles.strong, styles.underline, { color: colors.primary }]}>
-              Create an account
+              {t("login.createAccount")}
             </Text>
           </Text>
         </View>

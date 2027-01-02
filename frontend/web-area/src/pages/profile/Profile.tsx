@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { deleteAccount } from "../../api/auth";
 import FormAlert from "../../components/form/FormAlert";
@@ -8,8 +9,8 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import Icon from "../../components/ui/Icon";
 import { pageTitle, secondaryButton, surface } from "../../components/ui/styles";
 import { initialsOf, useCurrentUser } from "../../hooks/useCurrentUser";
-
-const dateFormat = new Intl.DateTimeFormat("en", { dateStyle: "long" });
+import { formatLongDate } from "../../i18n/format";
+import { useLanguage } from "../../i18n/useLanguage";
 
 const sectionTitle = "text-[17px] leading-6 font-semibold tracking-tight";
 
@@ -25,6 +26,8 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 /** Profile page: the details of the signed-in account, and a way to delete it. */
 function Profile() {
+  const { t } = useTranslation();
+  const language = useLanguage();
   const user = useCurrentUser();
   const navigate = useNavigate();
   const [isConfirming, setConfirming] = useState(false);
@@ -40,9 +43,9 @@ function Profile() {
         navigate("/register", { replace: true });
         return;
       }
-      setError("Your account couldn't be deleted. Try again.");
+      setError(t("profile.cantDelete"));
     } catch {
-      setError("Can't reach the server. Try again.");
+      setError(t("common.cantReach"));
     } finally {
       setPending(false);
       setConfirming(false);
@@ -51,7 +54,7 @@ function Profile() {
 
   return (
     <AppLayout narrow user={user}>
-      <h1 className={pageTitle}>Profile</h1>
+      <h1 className={pageTitle}>{t("profile.title")}</h1>
 
       <section aria-labelledby="details-title" className={`${surface} flex flex-col gap-4 p-6 max-sm:p-4`}>
         <div className="flex items-center gap-4">
@@ -60,30 +63,30 @@ function Profile() {
           </span>
           <div className="flex min-w-0 flex-col">
             <h2 className={sectionTitle} id="details-title">
-              Your account
+              {t("profile.yourAccount")}
             </h2>
-            <span className="truncate text-sm text-muted">{user?.email ?? "Loading…"}</span>
+            <span className="truncate text-sm text-muted">{user?.email ?? t("common.loading")}</span>
           </div>
         </div>
         {user && (
           <dl className="flex flex-col">
-            <Detail label="Email">{user.email}</Detail>
-            <Detail label="Member since">{dateFormat.format(new Date(user.created_at))}</Detail>
-            <Detail label="Role">{user.is_superuser ? "Admin" : "Member"}</Detail>
+            <Detail label={t("profile.email")}>{user.email}</Detail>
+            <Detail label={t("profile.memberSince")}>{formatLongDate(new Date(user.created_at), language)}</Detail>
+            <Detail label={t("profile.role")}>{user.is_superuser ? t("profile.admin") : t("profile.member")}</Detail>
           </dl>
         )}
         <p className="flex items-start gap-2 rounded-[10px] bg-sunken p-3 text-sm text-muted">
           <Icon small name="info" />
-          Changing your email or password isn't available yet.
+          {t("profile.cantChange")}
         </p>
       </section>
 
       <section aria-labelledby="delete-title" className={`${surface} flex flex-col gap-4 p-6 max-sm:p-4`}>
         <div className="flex flex-col gap-1">
           <h2 className={sectionTitle} id="delete-title">
-            Delete your account
+            {t("profile.deleteTitle")}
           </h2>
-          <p className="text-sm text-muted">Your automations are deleted with it. This can't be undone.</p>
+          <p className="text-sm text-muted">{t("profile.deleteText")}</p>
         </div>
         {error && <FormAlert message={error} />}
         <Button
@@ -93,20 +96,20 @@ function Profile() {
           onPress={() => setConfirming(true)}
         >
           <Icon small name="trash" />
-          Delete my account
+          {t("profile.deleteButton")}
         </Button>
       </section>
 
       <ConfirmDialog
-        confirmLabel="Delete my account"
+        confirmLabel={t("profile.deleteButton")}
         isOpen={isConfirming}
         isPending={isPending}
-        title="Delete your account?"
+        title={t("profile.confirmTitle")}
         onConfirm={() => void onDelete()}
         onOpenChange={setConfirming}
       >
         <p>
-          <strong>{user?.email}</strong> and all its automations will be deleted. This can't be undone.
+          <strong>{user?.email}</strong> {t("profile.confirmText")}
         </p>
       </ConfirmDialog>
     </AppLayout>

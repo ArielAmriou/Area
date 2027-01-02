@@ -1,4 +1,5 @@
 import { Switch } from "@heroui/react";
+import { useTranslation } from "react-i18next";
 
 type OnOffSwitchProps = {
   /** Accessible name: what the switch turns on and off. */
@@ -10,11 +11,12 @@ type OnOffSwitchProps = {
 
 /** HeroUI Switch drawn as the design's: gray outline when off, ink track and yellow thumb when on. */
 function OnOffSwitch({ label, isOn, onChange }: OnOffSwitchProps) {
+  const { t } = useTranslation();
   const control = (
     <Switch
       aria-label={label}
       className="group inline-flex min-h-12 justify-center px-1.5"
-      data-tip={onChange ? (isOn ? "Turn off" : "Turn on") : undefined}
+      data-tip={onChange ? (isOn ? t("switch.turnOff") : t("switch.turnOn")) : undefined}
       isDisabled={!onChange}
       isSelected={isOn}
       onChange={onChange}
@@ -28,7 +30,7 @@ function OnOffSwitch({ label, isOn, onChange }: OnOffSwitchProps) {
   );
 
   // A disabled switch gets no hover, so its hint goes on a wrapper.
-  return onChange ? control : <span data-tip="Can't be changed yet">{control}</span>;
+  return onChange ? control : <span data-tip={t("switch.locked")}>{control}</span>;
 }
 
 export default OnOffSwitch;
