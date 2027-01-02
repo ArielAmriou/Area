@@ -13,4 +13,5 @@ bun run build    # type check + production build
 bun run lint     # ESLint
 bun run test     # tests (Vitest)
 bun run preview  # serve the production build locally
+bun run lighthouse  # accessibility check of the production build (run build first, needs Chrome)
 ```

@@ -5,12 +5,12 @@ from typing import Any
 
 import pytest
 
-from app.modules.connectors import StopWorkflow, registry
+from app.modules.connectors import NodeResult, registry
 
 
 def run_if(
     left: str, operator: str, right: str, previous: dict[str, Any] | None = None
-) -> dict[str, Any]:
+) -> NodeResult:
     params = {"left": left, "operator": operator, "right": right}
     return asyncio.run(registry.run_reaction("logic.if", params, 1, previous))
 
@@ -29,12 +29,12 @@ def run_if(
         ("0", "is_even", ""),
     ],
 )
-def test_true_condition_passes_the_previous_output_on(
+def test_true_condition_passes_the_previous_output_on_its_true_branch(
     left: str, operator: str, right: str
 ) -> None:
     previous = {"subject": "Invoice", "n": 3}
 
-    assert run_if(left, operator, right, previous) == previous
+    assert run_if(left, operator, right, previous) == NodeResult(previous, "true")
 
 
 @pytest.mark.parametrize(
@@ -50,23 +50,23 @@ def test_true_condition_passes_the_previous_output_on(
         ("7", "is_even", ""),
     ],
 )
-def test_false_condition_stops_the_workflow(
-    left: str, operator: str, right: str
-) -> None:
-    with pytest.raises(StopWorkflow):
-        run_if(left, operator, right)
+def test_false_condition_ends_the_path(left: str, operator: str, right: str) -> None:
+    previous = {"subject": "Invoice"}
+
+    assert run_if(left, operator, right, previous) == NodeResult(previous, None)
 
 
 def test_placeholders_are_filled_before_the_comparison() -> None:
     previous = {"subject": "New invoice"}
 
-    assert run_if("{{previous.subject}}", "contains", "invoice", previous) == previous
-    with pytest.raises(StopWorkflow):
-        run_if("{{previous.subject}}", "contains", "school", previous)
+    assert (
+        run_if("{{previous.subject}}", "contains", "invoice", previous).branch == "true"
+    )
+    assert run_if("{{previous.subject}}", "contains", "school", previous).branch is None
 
 
 def test_no_previous_node_gives_an_empty_output() -> None:
-    assert run_if("a", "equals", "a") == {}
+    assert run_if("a", "equals", "a").output == {}
 
 
 def test_number_comparison_of_a_text_is_an_error() -> None:
@@ -91,7 +91,7 @@ def test_right_is_optional() -> None:
     params = {"left": "{{previous.minute}}", "operator": "is_odd"}
 
     registry.validate_reaction("logic.if", params)
-    output = asyncio.run(registry.run_reaction("logic.if", params, 1, {"minute": 37}))
-    assert output == {"minute": 37}
-    with pytest.raises(StopWorkflow):
-        asyncio.run(registry.run_reaction("logic.if", params, 1, {"minute": 36}))
+    odd = asyncio.run(registry.run_reaction("logic.if", params, 1, {"minute": 37}))
+    even = asyncio.run(registry.run_reaction("logic.if", params, 1, {"minute": 36}))
+    assert odd == NodeResult({"minute": 37}, "true")
+    assert even == NodeResult({"minute": 36}, None)

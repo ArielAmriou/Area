@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import httpx
 import pytest
 
-from app.modules.connectors import registry
+from app.modules.connectors import NodeResult, registry
 from app.modules.connectors.telegram import (
     TelegramError,
     TelegramJson,
@@ -106,7 +106,7 @@ def test_registry_runs_it_and_publishes_the_message_id(
         )
     )
 
-    assert result == {"message_id": 9}
+    assert result == NodeResult({"message_id": 9})
     assert send.await_args is not None
     assert send.await_args.args[1].text == "New PR: Fix bug"
     assert send.await_args.args[1].chat_id == "42"

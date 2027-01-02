@@ -1,20 +1,23 @@
 from sqlalchemy.orm import Session
 
+from app.models.edge import Edge
 from app.models.hook import Hook
 from app.models.node import Node
 from app.models.workflow import Workflow
 from app.modules.hooks import get_workflow_hook, remove_workflow_hook, set_workflow_hook
-from app.modules.workflows import get_workflow_nodes, update_workflow
+from app.modules.workflows import get_workflow_graph, update_workflow
 
 from .schemas import WorkflowSave
+
+Graph = tuple[list[Node], list[Edge]]
 
 
 def save_workflow(
     db: Session, workflow: Workflow, body: WorkflowSave
-) -> tuple[list[Node], Hook | None]:
-    """Apply the whole update and return the new nodes and the action's hook.
+) -> tuple[Graph, Hook | None]:
+    """Apply the whole update and return the new nodes and edges and the action's hook.
 
-    Raises `InvalidActionError` or `InvalidReactionError` if the body is wrong.
+    Raises `InvalidActionError` or `InvalidGraphError` if the body is wrong.
     Part of the update may already be in the session then: the caller must roll
     back. Otherwise the caller commits, and everything is saved at once.
     """
@@ -26,10 +29,11 @@ def save_workflow(
         hook = None
     else:
         hook = set_workflow_hook(db, workflow.id, body.action)
-    nodes = update_workflow(db, workflow, body)
-    return nodes, hook
+    graph = update_workflow(db, workflow, body)
+    return graph, hook
 
 
-def load_workflow(db: Session, workflow: Workflow) -> tuple[list[Node], Hook | None]:
-    """The REAction nodes of the workflow, in order, and its action's hook (if any)."""
-    return list(get_workflow_nodes(db, workflow.id)), get_workflow_hook(db, workflow.id)
+def load_workflow(db: Session, workflow: Workflow) -> tuple[Graph, Hook | None]:
+    """The nodes and edges of the workflow and its action's hook (if any)."""
+    nodes, edges = get_workflow_graph(db, workflow.id)
+    return (list(nodes), list(edges)), get_workflow_hook(db, workflow.id)

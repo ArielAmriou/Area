@@ -13,19 +13,15 @@ export async function listWorkflows(): Promise<Workflow[] | { status: number }> 
 }
 
 /**
- * Turns a workflow on or off. The server only changes the switch along with the REActions, so the
- * saved ones are read first and sent back as they are; the trigger is left out, so it is kept.
- * Answers true on success, false when the server refuses or can't be reached.
+ * Turns a workflow on or off, keeping its trigger and its steps. Answers true on success, false
+ * when the server refuses or can't be reached.
  */
 export async function setWorkflowOn(id: number, enable: boolean): Promise<boolean> {
   try {
-    const params = { path: { workflow_id: id } };
-    const { data: workflow } = await client.GET("/workflows/{workflow_id}", { baseUrl: getApiUrl(), params });
-    if (!workflow) return false;
-    const { response } = await client.PUT("/workflows/{workflow_id}", {
+    const { response } = await client.PATCH("/workflows/{workflow_id}", {
       baseUrl: getApiUrl(),
-      params,
-      body: { name: workflow.name, enable, reactions: workflow.reactions },
+      params: { path: { workflow_id: id } },
+      body: { enable },
     });
     return response.ok;
   } catch {

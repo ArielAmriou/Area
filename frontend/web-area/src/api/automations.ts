@@ -16,33 +16,13 @@ export type Automation = {
   status?: AutomationStatus;
   /** Status label, such as "Retrying (2 of 3)". */
   statusLabel?: string;
-  /** Text after the status, such as "12 min ago". */
-  detail: string;
+  /** When it was last changed (ISO date): the row shows "updated 3 days ago". */
+  updatedAt: string;
   /** Text after "Off" when the automation is turned off. */
   offDetail?: string;
 };
 
 export type Idea = { id: string; title: string; steps: FlowStep[] };
-
-const relativeTime = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-
-const units: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["year", 365 * 24 * 3600],
-  ["month", 30 * 24 * 3600],
-  ["week", 7 * 24 * 3600],
-  ["day", 24 * 3600],
-  ["hour", 3600],
-  ["minute", 60],
-];
-
-/** "3 days ago", "yesterday", "now". */
-function timeAgo(isoDate: string): string {
-  const seconds = (new Date(isoDate).getTime() - Date.now()) / 1000;
-  for (const [unit, size] of units) {
-    if (Math.abs(seconds) >= size) return relativeTime.format(Math.round(seconds / size), unit);
-  }
-  return relativeTime.format(0, "second");
-}
 
 /**
  * A workflow of the server, as a row of the list. The server does not send the services of a
@@ -54,7 +34,7 @@ export function toAutomation(workflow: Workflow): Automation {
     name: workflow.name,
     steps: [],
     isOn: workflow.enable,
-    detail: `updated ${timeAgo(workflow.updated_at)}`,
+    updatedAt: workflow.updated_at,
   };
 }
 
@@ -71,8 +51,8 @@ export async function listWorkflows(): Promise<Workflow[] | null> {
 export type WorkflowFull = components["schemas"]["WorkflowFull"];
 
 /**
- * The workflow `id` of the signed-in account, with its trigger and its REActions: undefined if it
- * has none with this id, null if the server can't be reached.
+ * The workflow `id` of the signed-in account, with its trigger and its tree of steps (nodes and
+ * edges): undefined if it has none with this id, null if the server can't be reached.
  */
 export async function getWorkflow(id: number): Promise<WorkflowFull | undefined | null> {
   try {
@@ -96,7 +76,8 @@ export async function createWorkflow(name: string): Promise<{ status: number; wo
 }
 
 export type CatalogItem = components["schemas"]["CatalogItem"];
-export type ReactionNode = components["schemas"]["ReactionNode"];
+export type GraphNode = components["schemas"]["GraphNode"];
+export type GraphEdge = components["schemas"]["GraphEdge"];
 export type ActionNode = components["schemas"]["ActionNode"];
 
 /** The triggers a workflow can start from, or null if the server can't be reached. */
@@ -119,31 +100,38 @@ export async function listReactions(): Promise<CatalogItem[] | null> {
   }
 }
 
+/** What the server refused, when it says: the trigger, a node or an edge, by index. */
+export type RefusedPart = { kind: "action" } | { kind: "nodes" | "edges"; index: number };
+
 export type SaveResult =
   | { ok: true; workflow: WorkflowFull }
-  /**
-   * `step`: what the server refused, when it says: "action" for the trigger, or the index of a
-   * REAction.
-   */
-  | { ok: false; status: number; message?: string; step?: "action" | number };
+  | { ok: false; status: number; message?: string; part?: RefusedPart };
 
 type ErrorDetail = { loc?: (string | number)[]; msg?: string }[] | string;
 
-/** Which part of the body the server refused: "action", the index of a REAction, or undefined. */
-function refusedStep(loc: (string | number)[] | undefined): "action" | number | undefined {
-  if (loc?.[1] === "action") return "action";
-  if (loc?.[1] === "reactions" && typeof loc[2] === "number") return loc[2];
+/** Which part of the body the server refused, from the `loc` of its error. */
+function refusedPart(loc: (string | number)[] | undefined): RefusedPart | undefined {
+  if (loc?.[1] === "action") return { kind: "action" };
+  if ((loc?.[1] === "nodes" || loc?.[1] === "edges") && typeof loc[2] === "number") {
+    return { kind: loc[1], index: loc[2] };
+  }
   return undefined;
 }
 
 /**
- * Saves a workflow: name, switch, trigger and its REActions, which replace all the saved ones.
- * `action`: null removes the trigger, absent keeps the saved one. Throws only when the server
- * can't be reached.
+ * Saves a workflow: name, switch, trigger and its steps, whose nodes and edges replace all the
+ * saved ones. `action`: null removes the trigger, absent keeps the saved one. Throws only when the
+ * server can't be reached.
  */
 export async function saveWorkflow(
   id: number,
-  update: { name: string; enable: boolean; action?: ActionNode | null; reactions: ReactionNode[] },
+  update: {
+    name: string;
+    enable: boolean;
+    action?: ActionNode | null;
+    nodes: GraphNode[];
+    edges: GraphEdge[];
+  },
 ): Promise<SaveResult> {
   const { data, error, response } = await client.PUT("/workflows/{workflow_id}", {
     params: { path: { workflow_id: id } },
@@ -152,24 +140,17 @@ export async function saveWorkflow(
   if (data) return { ok: true, workflow: data };
   const detail = (error as { detail?: ErrorDetail } | undefined)?.detail;
   const first = Array.isArray(detail) ? detail[0] : undefined;
-  return { ok: false, status: response.status, message: first?.msg, step: refusedStep(first?.loc) };
+  return { ok: false, status: response.status, message: first?.msg, part: refusedPart(first?.loc) };
 }
 
-/**
- * Turns a workflow on or off. The server only changes the switch along with the REActions, so the
- * saved ones are read first and sent back as they are. The trigger is left out, so it is kept.
- * Answers true on success.
- */
+/** Turns a workflow on or off, keeping its trigger and its steps. Answers true on success. */
 export async function setWorkflowOn(id: number, enable: boolean): Promise<boolean> {
-  const workflow = await getWorkflow(id);
-  if (!workflow) return false;
   try {
-    const result = await saveWorkflow(id, {
-      name: workflow.name,
-      enable,
-      reactions: workflow.reactions,
+    const { data } = await client.PATCH("/workflows/{workflow_id}", {
+      params: { path: { workflow_id: id } },
+      body: { enable },
     });
-    return result.ok;
+    return data !== undefined;
   } catch {
     return false;
   }
@@ -181,6 +162,18 @@ export async function setWorkflowOn(id: number, enable: boolean): Promise<boolea
  */
 export async function deleteWorkflow(id: number): Promise<number> {
   const { response } = await client.DELETE("/workflows/{workflow_id}", {
+    params: { path: { workflow_id: id } },
+  });
+  return response.status;
+}
+
+/**
+ * Runs the saved REActions of a workflow once, now (manual trigger), even if it is turned off.
+ * Answers the HTTP status: 202 when the run started, 409 when the workflow has no REAction. Throws
+ * only when the server can't be reached.
+ */
+export async function runWorkflow(id: number): Promise<number> {
+  const { response } = await client.POST("/workflows/{workflow_id}/run", {
     params: { path: { workflow_id: id } },
   });
   return response.status;

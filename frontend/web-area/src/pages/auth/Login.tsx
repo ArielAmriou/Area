@@ -1,6 +1,8 @@
 import { useState, type SyntheticEvent } from "react";
 import { Button, FieldError, Form, Input, Label, TextField } from "@heroui/react";
 import { Link as RouterLink, useNavigate, useSearchParams } from "react-router";
+import { useTranslation } from "react-i18next";
+import { Link as RouterLink, useNavigate } from "react-router";
 import { login } from "../../api/auth";
 import { API_URL } from "../../api/client";
 import AuthLayout from "../../components/layout/AuthLayout";
@@ -21,6 +23,7 @@ const GOOGLE_ERRORS: Record<string, string> = {
 };
 
 function Login() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const googleErrorCode = searchParams.get("error");
@@ -40,16 +43,16 @@ function Login() {
         navigate("/");
         return;
       }
-      setError(status === 401 ? "Incorrect email or password." : "Something went wrong. Try again.");
+      setError(status === 401 ? t("auth.wrongCredentials") : t("common.somethingWrong"));
     } catch {
-      setError("Can't reach the server. Try again.");
+      setError(t("common.cantReach"));
     } finally {
       setPending(false);
     }
   };
 
   return (
-    <AuthLayout title="Log in">
+    <AuthLayout title={t("auth.loginTitle")}>
       <Button
         fullWidth
         className={secondaryButton}
@@ -61,7 +64,7 @@ function Login() {
         }}
       >
         <GoogleIcon />
-        Continue with Google
+        {t("auth.google")}
       </Button>
 
       <OrDivider />
@@ -70,17 +73,17 @@ function Login() {
         {error && <FormAlert message={error} />}
 
         <TextField isRequired fullWidth className="gap-2" name="email" type="email">
-          <Label className="text-sm font-semibold">Email</Label>
+          <Label className="text-sm font-semibold">{t("auth.email")}</Label>
           <Input autoComplete="email" className="h-12 text-base" />
           <FieldError className="text-sm font-semibold" />
         </TextField>
 
         <PasswordField
           autoComplete="current-password"
-          label="Password"
+          label={t("auth.password")}
           labelAside={
             <RouterLink className="text-sm text-link underline underline-offset-4" to="/forgot-password">
-              Forgot?
+              {t("auth.forgot")}
             </RouterLink>
           }
           name="password"
@@ -92,14 +95,14 @@ function Login() {
           isPending={isPending}
           type="submit"
         >
-          Log in
+          {t("auth.logIn")}
         </Button>
       </Form>
 
       <p className="text-center text-sm text-muted">
-        No account?{" "}
+        {t("auth.noAccount")}{" "}
         <RouterLink className="font-semibold text-link underline underline-offset-4" to="/register">
-          Create an account
+          {t("auth.createAccount")}
         </RouterLink>
       </p>
     </AuthLayout>

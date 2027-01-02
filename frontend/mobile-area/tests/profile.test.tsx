@@ -4,7 +4,8 @@ import { render, screen, userEvent, within } from "@testing-library/react-native
 import { getMe, logout } from "@/api/auth";
 import { setApiUrl } from "@/api/client";
 import Profile from "@/app/(tabs)/profile";
-import { formatDate } from "@/utils/formatDate";
+import i18n from "@/i18n";
+import { formatDate } from "@/i18n/format";
 import { initialsOf } from "@/utils/initials";
 
 const mockReplace = jest.fn();
@@ -84,6 +85,6 @@ describe("helpers", () => {
   });
 
   it("formats a date in words", () => {
-    expect(formatDate("2026-03-05T12:00:00")).toBe("March 5, 2026");
+    expect(formatDate("2026-03-05T12:00:00", i18n.t)).toBe("March 5, 2026");
   });
 });
