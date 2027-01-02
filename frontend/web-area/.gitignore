@@ -11,6 +11,8 @@ node_modules/*
 !node_modules/.gitkeep
 dist
 dist-ssr
+.lighthouseci
+lighthouse-report
 *.local
 
 # Editor directories and files
